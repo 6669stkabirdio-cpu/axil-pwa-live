@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="gu">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>AXIL — Karigar Floor Portal</title>
+  <link rel="manifest" href="/manifest-worker.json?v=8.20">
+  <meta name="theme-color" content="#050C33">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="AXIL Staff">
+  <link rel="apple-touch-icon" href="/assets/icon-worker-apple.png?v=8.20">
+  <link rel="icon" type="image/png" sizes="192x192" href="/assets/icon-worker-192.png?v=8.20">
+  <link rel="icon" type="image/png" sizes="512x512" href="/assets/icon-worker-512.png?v=8.20">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/css/styles.css">
+  <script>
+    (function() {
+      try {
+        var s = localStorage.getItem("axil_worker_session");
+        if (s) {
+          var u = JSON.parse(s);
+          if (u && (u.role === "WORKER" || u.worker_id)) {
+            document.write('<style id="pwa-fast-boot-style">#worker-login-view{display:none!important;}#worker-dashboard-view{display:block!important;}</style>');
+          }
+        }
+      } catch(e) {}
+    })();
+  </script>
+</head>
+<body class="bg-neutral-100 text-neutral-900 min-h-screen flex flex-col select-none antialiased">
+
+  <!-- TOP HEADER -->
+  <header class="bg-neutral-900 text-white px-4 py-2.5 flex items-center justify-between shadow-md sticky top-0 z-30">
+    <div class="flex items-center gap-2.5">
+      <img src="/assets/logo.png" alt="AXIL" class="h-9 w-auto object-contain">
+      <div>
+        <span class="font-bold tracking-wider text-base block leading-tight">AXIL</span>
+        <span class="text-[10px] uppercase tracking-widest text-neutral-400 font-medium block" id="header-role-sub" data-i18n="worker_portal">Karigar Floor Portal</span>
+      </div>
+    </div>
+
+    <!-- Right Controls: Notification Pill, Install PWA & Language Switcher -->
+    <div class="flex items-center gap-2">
+      <button id="pwa-worker-install-btn" onclick="handleWorkerPWAInstallClick()" class="hidden text-xs bg-emerald-600 hover:bg-emerald-500 text-white px-2.5 py-1.5 rounded-lg font-bold flex items-center gap-1 shadow-sm transition-all">
+        <span>Install PWA</span>
+      </button>
+
+      <button id="push-notify-btn" onclick="requestNotificationAccess()" class="hidden text-xs bg-neutral-800 hover:bg-neutral-700 text-amber-400 px-2.5 py-1.5 rounded-lg font-bold flex items-center gap-1 border border-neutral-700">
+        <span class="hidden sm:inline">Alerts</span>
+      </button>
+
+      <div class="flex items-center bg-neutral-800 rounded-lg p-0.5 text-xs font-semibold">
+        <button onclick="setLanguage('gu')" class="px-2 py-1 rounded lang-btn" id="lang-gu">ગુજ</button>
+        <button onclick="setLanguage('hi')" class="px-2 py-1 rounded lang-btn" id="lang-hi">हिन्दी</button>
+        <button onclick="setLanguage('en')" class="px-2 py-1 rounded lang-btn" id="lang-en">EN</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- SCREEN 1: WORKER SELF-REGISTRATION & LOGIN -->
+  <div id="worker-login-view" class="flex-1 p-4 flex flex-col items-center justify-center max-w-md mx-auto w-full">
+    <div class="bg-white p-6 rounded-2xl shadow-sm border border-neutral-200 w-full text-center space-y-4">
+      
+      <div class="w-14 h-14 bg-neutral-900 text-white rounded-2xl flex items-center justify-center mx-auto text-2xl shadow-md">
+              </div>
+
+      <div>
+        <h2 class="text-xl font-black text-neutral-900" data-i18n="worker_login_title">AXIL Karigar Floor Portal</h2>
+        <p class="text-xs text-neutral-500 mt-0.5" data-i18n="worker_login_sub">Real-time production and turnaround tracking</p>
+      </div>
+
+      <!-- Auth Mode Switcher Tabs -->
+      <div class="grid grid-cols-2 gap-1 bg-neutral-100 p-1 rounded-xl text-xs font-bold">
+        <button type="button" id="auth-tab-register" onclick="switchAuthTab('register')" class="py-2.5 rounded-lg bg-white text-neutral-900 shadow-xs transition-all" data-i18n="new_registration_tab">
+          New Registration
+        </button>
+        <button type="button" id="auth-tab-login" onclick="switchAuthTab('login')" class="py-2.5 rounded-lg text-neutral-500 hover:text-neutral-900 transition-all" data-i18n="phone_login_tab">
+          Mobile Login
+        </button>
+      </div>
+
+      <!-- REGISTRATION FORM -->
+      <form id="worker-register-form" onsubmit="handleWorkerRegister(event)" class="space-y-3.5 text-left">
+        <div>
+          <label class="block text-xs font-bold text-neutral-700 mb-1" data-i18n="select_role_label">Select Your Role:</label>
+          <select id="reg-role" required onchange="onRegisterRoleChange()" class="w-full text-sm font-bold p-3 bg-neutral-50 border-2 border-neutral-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-neutral-900 focus:bg-white text-neutral-900">
+            <option value="" disabled selected data-i18n="select_your_role_opt">Select your role</option>
+            <option value="Cutting Master" id="opt-role-cut" data-i18n="role_cutting">Cutting Master</option>
+            <option value="Jobber" id="opt-role-jobber" data-i18n="role_jobber">Jobber / Floor Manager</option>
+            <option value="Stitcher / Sewer (Karigar)" id="opt-role-stitch" data-i18n="role_stitcher">Stitcher / Karigar</option>
+            <option value="Screen Printing" id="opt-role-print" data-i18n="role_printing">Screen Printing</option>
+            <option value="Embroidery" id="opt-role-emb" data-i18n="role_embroidery">Embroidery</option>
+            <option value="Washer" id="opt-role-wash" data-i18n="role_washer">Washer</option>
+            <option value="Gaaj-Button Operator" id="opt-role-gaaj" data-i18n="role_gaaj">Gaaj-Button Operator</option>
+            <option value="Press & Packing Master" id="opt-role-pack" data-i18n="role_packing">Press & Packing</option>
+          </select>
+        </div>
+
+        <div id="reg-jobber-container" class="hidden bg-amber-50 border border-amber-300 p-3 rounded-xl space-y-1.5">
+          <label class="block text-xs font-bold text-amber-950">Select Your Jobber / Contractor:</label>
+          <select id="reg-jobber-id" class="w-full text-sm font-bold p-2.5 bg-white border border-amber-300 rounded-lg text-neutral-900">
+            <option value="">-- Choose Your Jobber --</option>
+          </select>
+          <p class="text-[10px] text-amber-800">Select the Jobber you work under so your work assignments appear automatically.</p>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-neutral-700 mb-1" data-i18n="full_name_label">Full Name:</label>
+          <input type="text" id="reg-fullname" required placeholder="e.g. Ramesh Makwana" data-i18n-placeholder="full_name_placeholder" class="w-full text-sm font-semibold p-3 bg-neutral-50 border-2 border-neutral-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-neutral-900 focus:bg-white">
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-neutral-700 mb-1" data-i18n="mobile_label">Mobile Number (10 digits):</label>
+          <input type="tel" id="reg-phone" required pattern="[0-9]{10}" placeholder="10-digit mobile number" data-i18n-placeholder="mobile_placeholder" class="w-full text-sm font-bold tracking-wider p-3 bg-neutral-50 border-2 border-neutral-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-neutral-900 focus:bg-white">
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-neutral-700 mb-1" data-i18n="set_password_label">Password / PIN:</label>
+          <input type="password" id="reg-password" required placeholder="Enter your password" data-i18n-placeholder="set_password_placeholder" class="w-full text-sm font-semibold p-3 bg-neutral-50 border-2 border-neutral-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-neutral-900 focus:bg-white">
+        </div>
+
+        <button type="submit" id="reg-submit-btn" class="w-full py-3.5 bg-neutral-900 text-white rounded-xl text-sm font-black shadow-md hover:bg-neutral-800 transition-all flex items-center justify-center gap-2">
+          <span data-i18n="register_and_start_btn">Register & Start Work</span>
+        </button>
+      </form>
+
+      <!-- LOGIN FORM -->
+      <form id="worker-login-form" onsubmit="handleWorkerLogin(event)" class="hidden space-y-3.5 text-left">
+        <div>
+          <label class="block text-xs font-bold text-neutral-700 mb-1" data-i18n="mobile_label">Mobile Number (10 digits):</label>
+          <input type="tel" id="login-phone" required pattern="[0-9]{10}" placeholder="10-digit mobile number" data-i18n-placeholder="mobile_placeholder" class="w-full text-sm font-bold tracking-wider p-3 bg-neutral-50 border-2 border-neutral-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-neutral-900 focus:bg-white">
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-neutral-700 mb-1" data-i18n="password">Password:</label>
+          <input type="password" id="login-password" required placeholder="Enter your password" data-i18n-placeholder="set_password_placeholder" class="w-full text-sm font-semibold p-3 bg-neutral-50 border-2 border-neutral-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-neutral-900 focus:bg-white">
+        </div>
+
+        <button type="submit" id="login-submit-btn" class="w-full py-3.5 bg-neutral-900 text-white rounded-xl text-sm font-black shadow-md hover:bg-neutral-800 transition-all flex items-center justify-center gap-2">
+          <span data-i18n="login_btn">Log In</span>
+        </button>
+      </form>
+
+    </div>
+  </div>
+
+  <!-- SCREEN 2: ROLE-ADAPTIVE WORKER DASHBOARD -->
+  <div id="worker-dashboard-view" class="hidden flex-1 p-3 sm:p-4 max-w-xl mx-auto w-full space-y-3 pb-24">
+    
+    <!-- Worker Profile Bar -->
+    <div class="bg-white p-3.5 rounded-2xl shadow-xs border border-neutral-200 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-full bg-neutral-900 text-white font-black flex items-center justify-center text-sm shadow-xs" id="worker-avatar-initials">
+          KA
+        </div>
+        <div>
+          <div class="text-base font-black text-neutral-900 leading-tight" id="current-worker-name">--</div>
+          <div class="inline-flex items-center gap-1.5 mt-0.5">
+            <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-blue-100 text-blue-800" id="current-worker-role-badge">--</span>
+          </div>
+        </div>
+      </div>
+      <button onclick="logoutWorker()" class="text-xs font-bold text-neutral-600 bg-neutral-100 hover:bg-neutral-200 border border-neutral-300 px-3 py-1.5 rounded-lg flex items-center gap-1.5" title="Logout">
+        <span data-i18n="logout_btn">Log Out</span>
+      </button>
+    </div>
+
+    <!-- Notification Permission Banner (WhatsApp Style) -->
+    <div id="push-permission-card" class="bg-amber-50 border border-amber-200 p-3 rounded-xl flex items-center justify-between gap-2 text-xs">
+      <div class="flex items-center gap-2 text-amber-900">
+        <div>
+          <span class="font-bold block" data-i18n="enable_notifications_title">Enable Lockscreen Alerts</span>
+          <span class="text-[11px] text-amber-700" data-i18n="enable_notifications_sub">Receive new work and urgent lot alerts like WhatsApp</span>
+        </div>
+      </div>
+      <button onclick="requestNotificationAccess()" class="bg-amber-600 hover:bg-amber-700 text-white font-bold px-3 py-1.5 rounded-lg text-xs whitespace-nowrap" data-i18n="enable_notifications_btn">
+        Enable Alerts
+      </button>
+    </div>
+
+    <!-- ======================================================== -->
+    <!-- ROLE VIEW A: CUTTING MASTER PORTAL -->
+    <!-- ======================================================== -->
+    <div id="role-view-cutting" class="hidden space-y-3">
+      
+      <!-- Cutting Subtabs -->
+      <div class="grid grid-cols-2 gap-1.5 bg-neutral-200 p-1 rounded-xl text-xs font-bold">
+        <button type="button" onclick="switchCuttingTab('create')" id="cut-subtab-create" class="py-2.5 rounded-lg bg-white text-neutral-900 shadow-xs flex items-center justify-center gap-1.5">
+          <span data-i18n="new_lot_tab">New Cutting Lot</span>
+        </button>
+        <button type="button" onclick="switchCuttingTab('history')" id="cut-subtab-history" class="py-2.5 rounded-lg text-neutral-600 hover:text-neutral-900 flex items-center justify-center gap-1.5">
+          <span data-i18n="lot_history_tab">Cut Lots History</span>
+        </button>
+      </div>
+
+      <!-- NEW LOT ENTRY FORM (CUTTING MASTER) -->
+      <div id="cut-panel-create" class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-neutral-200 space-y-4">
+        <div class="border-b border-neutral-200 pb-2">
+          <h3 class="text-sm font-black text-neutral-900 uppercase tracking-wide flex items-center gap-2">
+            <span data-i18n="cutting_master_title">Fabric Inward & Cutting Lot Entry</span>
+          </h3>
+          <p class="text-xs text-neutral-500" data-i18n="cutting_master_sub">Log fabric from dealer, cut pieces, and remnant meters. Notifies owner and routes to next stage.</p>
+        </div>
+
+        <form id="cutting-master-lot-form" onsubmit="handleCuttingMasterSubmit(event)" class="space-y-3.5">
+          
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-neutral-700 mb-1" data-i18n="dealer_name_label">Dealer / Supplier Name: *</label>
+              <input type="text" id="cut-dealer-name" required placeholder="e.g. Arvind Mills / Raymond" data-i18n-placeholder="dealer_name_placeholder" class="w-full text-sm font-bold p-2.5 bg-neutral-50 border border-neutral-300 rounded-xl focus:ring-2 focus:ring-neutral-900">
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-neutral-700 mb-1" data-i18n="fabric_type_label">Fabric Type: *</label>
+              <input type="text" id="cut-fabric-type" required placeholder="e.g. Pure Cotton / Linen / Twill" data-i18n-placeholder="fabric_type_placeholder" class="w-full text-sm font-semibold p-2.5 bg-neutral-50 border border-neutral-300 rounded-xl focus:ring-2 focus:ring-neutral-900">
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-neutral-700 mb-1" data-i18n="meters_received_label">Fabric Received (Meters): *</label>
+              <input type="number" step="0.1" id="cut-meters-received" required placeholder="e.g. 850" class="w-full text-sm font-bold p-2.5 bg-neutral-50 border border-neutral-300 rounded-xl focus:ring-2 focus:ring-neutral-900">
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-neutral-700 mb-1" data-i18n="design_select_label">Design Number: *</label>
+              <select id="cut-design-select" required class="w-full text-sm font-bold p-2.5 bg-neutral-50 border border-neutral-300 rounded-xl focus:ring-2 focus:ring-neutral-900">
+                <option value="">-- Select Design --</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-neutral-700 mb-1" data-i18n="lot_number_label">Lot Number: *</label>
+              <input type="text" id="cut-lot-number" required placeholder="e.g. LOT-402" class="w-full text-sm font-bold p-2.5 bg-neutral-50 border border-neutral-300 rounded-xl focus:ring-2 focus:ring-neutral-900">
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-neutral-700 mb-1" data-i18n="cut_pieces_label">Total Cut Pieces: *</label>
+              <input type="number" id="cut-total-pieces" oninput="calculateCutBundles()" required placeholder="e.g. 500" class="w-full text-sm font-bold p-2.5 bg-neutral-50 border border-neutral-300 rounded-xl focus:ring-2 focus:ring-neutral-900">
+            </div>
+          </div>
+
+          <!-- Bundle Sizing & Calculation -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 bg-amber-50/80 border border-amber-200 rounded-xl">
+            <div>
+              <label class="block text-xs font-black text-amber-950 mb-1" data-i18n="bundle_size_label">Bundle Size (Shirts / Bundle): *</label>
+              <div class="flex items-center gap-2">
+                <input type="number" id="cut-bundle-size" value="20" min="1" oninput="calculateCutBundles()" class="w-24 text-sm font-black p-2 bg-white border border-amber-300 rounded-xl focus:ring-2 focus:ring-amber-500">
+                <span class="text-xs font-bold text-amber-900" data-i18n="shirts_per_bundle_label">shirts / bundle</span>
+              </div>
+            </div>
+            <div class="flex flex-col justify-center">
+              <span class="text-[11px] font-bold text-amber-800 uppercase tracking-wide" data-i18n="total_bundles_label">Total Bundles Calculation:</span>
+              <div id="cut-bundle-calc-helper" class="text-sm font-black text-neutral-900 mt-0.5">
+                25 bundles (20 shirts/bundle)
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-neutral-700 mb-1" data-i18n="remnant_meters_label">Remnant Fabric Left in Factory: *</label>
+              <input type="number" step="0.1" id="cut-remnant-meters" required placeholder="e.g. 35.5" class="w-full text-sm font-bold p-2.5 bg-neutral-50 border border-neutral-300 rounded-xl focus:ring-2 focus:ring-neutral-900">
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-neutral-700 mb-1" data-i18n="colors_swatches_label">Colors / Swatches (Sample Shades):</label>
+              <input type="text" id="cut-color-swatches" placeholder="e.g. Sky Blue, Navy, White" data-i18n-placeholder="colors_swatches_placeholder" class="w-full text-sm font-semibold p-2.5 bg-neutral-50 border border-neutral-300 rounded-xl focus:ring-2 focus:ring-neutral-900">
+            </div>
+          </div>
+
+          <!-- Color Breakdown per Shade -->
+          <div>
+            <label class="block text-xs font-bold text-neutral-700 mb-1" data-i18n="color_breakdown_label">Color Breakdown:</label>
+            <input type="text" id="cut-color-breakdown" oninput="renderCutColorChipsPreview()" placeholder="e.g. Sky Blue: 200, Navy: 200, White: 100" data-i18n-placeholder="color_breakdown_placeholder" class="w-full text-sm font-semibold p-2.5 bg-neutral-50 border border-neutral-300 rounded-xl focus:ring-2 focus:ring-neutral-900">
+            <p class="text-[10px] text-neutral-500 mt-1" data-i18n="color_breakdown_help">Enter piece count per color to prevent shade mixing across jobbers and karigars.</p>
+            <div id="cut-color-preview-chips" class="flex flex-wrap gap-1.5 mt-2"></div>
+          </div>
+
+          <!-- Priority & Target Date -->
+          <div class="grid grid-cols-2 gap-3 pt-1">
+            <div class="flex items-center gap-2 p-2.5 bg-red-50 border border-red-200 rounded-xl">
+              <input type="checkbox" id="cut-is-urgent" class="w-5 h-5 text-red-600 rounded">
+              <label for="cut-is-urgent" class="text-xs font-bold text-red-700 cursor-pointer" data-i18n="is_urgent_label">Is this Lot URGENT?</label>
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-neutral-700 mb-1" data-i18n="due_date_label">Target Completion Date (Due Date):</label>
+              <input type="date" id="cut-due-date" class="w-full text-xs font-bold p-2.5 bg-neutral-50 border border-neutral-300 rounded-xl">
+            </div>
+          </div>
+
+          <!-- Cut Pieces / Fabric Lot Photo Upload -->
+          <div class="p-3.5 bg-neutral-50 border border-neutral-200 rounded-xl space-y-2">
+            <div class="flex items-center justify-between">
+              <div>
+                <label class="block text-xs font-bold text-neutral-800" data-i18n="cut_photo_label">Cut Pieces / Fabric Lot Photo:</label>
+                <span class="text-[10px] text-neutral-500 block" data-i18n="cut_photo_help">Snap or upload cut pieces photo before sending to stitching.</span>
+              </div>
+              <label class="cursor-pointer px-3 py-1.5 bg-neutral-900 hover:bg-neutral-800 text-white rounded-lg text-xs font-bold flex items-center gap-1 shadow-xs">
+                <input type="file" id="cut-photo-input" accept="image/*" capture="environment" onchange="previewCutLotPhoto(event)" class="hidden">
+                <span id="cut-photo-btn-text" data-i18n="take_cut_photo_btn">Upload / Snap Photo</span>
+              </label>
+            </div>
+            
+            <!-- Photo Preview Box -->
+            <div id="cut-photo-preview-box" class="hidden flex items-center gap-3 p-2 bg-white rounded-lg border border-neutral-200">
+              <img id="cut-photo-preview-img" src="" class="w-14 h-14 object-cover rounded-lg border border-neutral-300 shadow-2xs">
+              <div class="flex-1 min-w-0">
+                <span class="text-xs font-bold text-neutral-900 block truncate" id="cut-photo-preview-name">cut_photo.jpg</span>
+                <span class="text-[10px] text-emerald-700 font-semibold block" data-i18n="photo_ready_badge">Ready to upload with lot</span>
+              </div>
+              <button type="button" onclick="clearCutLotPhoto()" class="text-xs font-bold text-red-600 hover:text-red-800 px-2 py-1 cursor-pointer" data-i18n="remove_photo_btn">Remove</button>
+            </div>
+          </div>
+
+          <!-- Stage Selection Checklist (Complete 9-Stage Factory Journey) -->
+          <div class="p-3 bg-neutral-50 border border-neutral-200 rounded-xl space-y-2">
+            <span class="block text-xs font-bold text-neutral-700 uppercase tracking-wide" data-i18n="stages_checklist_label">Which stages will this lot visit?</span>
+            <div class="grid grid-cols-2 gap-2 text-xs font-semibold">
+              <label class="flex items-center gap-2 text-neutral-800">
+                <input type="checkbox" checked disabled class="rounded text-neutral-900"> <span data-i18n="stage_1_name">1. Cutting</span>
+              </label>
+              <label class="flex items-center gap-2 text-neutral-800">
+                <input type="checkbox" id="stage-stitch" checked class="rounded text-neutral-900"> <span data-i18n="stage_2_name">2. Stitching</span>
+              </label>
+              <label class="flex items-center gap-2 text-neutral-800">
+                <input type="checkbox" id="stage-screen-print" class="rounded text-neutral-900"> <span data-i18n="stage_3_name">3. Screen Printing</span>
+              </label>
+              <label class="flex items-center gap-2 text-neutral-800">
+                <input type="checkbox" id="stage-embroidery" class="rounded text-neutral-900"> <span data-i18n="stage_4_name">4. Embroidery</span>
+              </label>
+              <label class="flex items-center gap-2 text-neutral-800">
+                <input type="checkbox" id="stage-wash" checked class="rounded text-neutral-900"> <span data-i18n="stage_5_name">5. Washing</span>
+              </label>
+              <label class="flex items-center gap-2 text-neutral-800">
+                <input type="checkbox" id="stage-gaaj" checked class="rounded text-neutral-900"> <span data-i18n="stage_6_name">6. Gaaj-Button</span>
+              </label>
+              <label class="flex items-center gap-2 text-neutral-800 col-span-2">
+                <input type="checkbox" id="stage-pack" checked class="rounded text-neutral-900"> <span data-i18n="stage_7_name">7. Press & Packing &rarr; Godown Stock</span>
+              </label>
+            </div>
+          </div>
+
+          <button type="submit" id="cut-submit-btn" class="w-full py-4 bg-neutral-900 text-white rounded-xl text-base font-black shadow-md hover:bg-neutral-800 transition-all flex items-center justify-center gap-2">
+            <span data-i18n="submit_lot_btn">Save Lot & Send to Next Stage</span>
+          </button>
+        </form>
+      </div>
+
+      <!-- CUTTING LOTS HISTORY -->
+      <div id="cut-panel-history" class="hidden space-y-3">
+        <div id="cut-history-container" class="space-y-2.5">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ======================================================== -->
+    <!-- ROLE VIEW B: STITCHER / SEWER (KARIGAR) PORTAL -->
+    <!-- ======================================================== -->
+    <div id="role-view-stitcher" class="hidden space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-black text-neutral-900 uppercase tracking-wide flex items-center gap-2">
+          <span data-i18n="stitching_queue_title">Assigned Stitching Queue</span>
+        </h3>
+        <button onclick="loadWorkerQueue()" class="text-xs text-blue-600 font-bold hover:underline flex items-center gap-1">
+          <span data-i18n="refresh_btn">Refresh</span>
+        </button>
+      </div>
+
+      <div id="stitcher-queue-container" class="space-y-3">
+        <!-- Queue Cards dynamically populated -->
+      </div>
+    </div>
+
+    <!-- ======================================================== -->
+    <!-- ROLE VIEW C: WASHER / GAAJ / PACKING PORTAL -->
+    <!-- ======================================================== -->
+    <div id="role-view-department" class="hidden space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-black text-neutral-900 uppercase tracking-wide flex items-center gap-2">
+          <span id="dept-view-title">Department Work Queue</span>
+        </h3>
+        <button onclick="loadWorkerQueue()" class="text-xs text-blue-600 font-bold hover:underline flex items-center gap-1">
+          <span data-i18n="refresh_btn">Refresh</span>
+        </button>
+      </div>
+
+      <div id="dept-queue-container" class="space-y-3">
+        <!-- Queue Cards dynamically populated -->
+      </div>
+    </div>
+
+    <!-- ======================================================== -->
+    <!-- ROLE VIEW D: JOBBER / MANAGER PORTAL -->
+    <!-- ======================================================== -->
+    <div id="role-view-jobber" class="hidden space-y-4">
+      
+      <!-- Jobber Top Summary Card -->
+      <div class="bg-gradient-to-r from-neutral-900 to-neutral-800 p-4 rounded-2xl text-white shadow-sm space-y-3">
+        <div class="flex items-center justify-between border-b border-white/10 pb-2.5">
+          <div class="flex items-center gap-2">
+            <div>
+              <h3 class="text-sm font-black uppercase tracking-wide text-white" data-i18n="jobber_command_center">Jobber Command Center</h3>
+              <p class="text-[11px] text-neutral-300" data-i18n="jobber_command_sub">Assign pieces to karigars, set piece rates, and route lots to washing</p>
+            </div>
+          </div>
+          <button onclick="loadJobberHubData()" class="px-2.5 py-1 bg-white/10 hover:bg-white/20 text-white rounded-lg text-xs font-bold flex items-center gap-1 border border-white/15">
+            <span data-i18n="refresh_btn">Refresh</span>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 text-center">
+          <div class="bg-white/10 p-2.5 rounded-xl border border-white/10">
+            <div class="text-[10px] text-neutral-300 font-bold uppercase" data-i18n="jobber_lots_tab">Active Lots</div>
+            <div class="text-lg font-black text-amber-400 mt-0.5" id="jobber-stat-lots">0</div>
+          </div>
+          <div class="bg-white/10 p-2.5 rounded-xl border border-white/10">
+            <div class="text-[10px] text-neutral-300 font-bold uppercase" data-i18n="jobber_karigars_tab">Karigars & Rates</div>
+            <div class="text-lg font-black text-blue-400 mt-0.5" id="jobber-stat-karigars">0</div>
+          </div>
+          <div class="bg-white/10 p-2.5 rounded-xl border border-white/10">
+            <div class="text-[10px] text-neutral-300 font-bold uppercase" data-i18n="ready_pieces_col">Ready Pieces</div>
+            <div class="text-lg font-black text-emerald-400 mt-0.5" id="jobber-stat-completed">0</div>
+          </div>
+        </div>
+
+        <!-- Quick 1-Tap Action: Assign Work to Karigar -->
+        <button onclick="openJobberAssignModal()" class="w-full py-2.5 bg-amber-500 hover:bg-amber-600 text-neutral-950 font-black text-xs rounded-xl shadow-sm transition-all flex items-center justify-center gap-2">
+          <span data-i18n="assign_pieces_to_karigar_btn">Assign Work to Karigar</span>
+        </button>
+      </div>
+
+      <!-- Jobber Sub-Navigation Tabs -->
+      <div class="grid grid-cols-3 gap-1 bg-neutral-200 p-1 rounded-xl text-xs font-bold text-center">
+        <button type="button" onclick="switchJobberSubtab('lots')" id="jobber-tab-lots" class="py-2 rounded-lg bg-white text-neutral-900 shadow-xs" data-i18n="jobber_lots_tab">
+          Active Lots
+        </button>
+        <button type="button" onclick="switchJobberSubtab('karigars')" id="jobber-tab-karigars" class="py-2 rounded-lg text-neutral-600 hover:text-neutral-900" data-i18n="jobber_karigars_tab">
+          Karigars & Rates
+        </button>
+        <button type="button" onclick="switchJobberSubtab('allocations')" id="jobber-tab-allocations" class="py-2 rounded-lg text-neutral-600 hover:text-neutral-900" data-i18n="jobber_log_tab">
+          Work Audit
+        </button>
+      </div>
+
+      <!-- TAB 1: ACTIVE LOTS & SEND AHEAD TO WASHING -->
+      <div id="jobber-panel-lots" class="space-y-3">
+        <div id="jobber-lots-container" class="space-y-3">
+          <!-- Dynamically populated lots -->
+        </div>
+      </div>
+
+      <!-- TAB 2: KARIGARS, SPEED & JOBBER PAY RATE -->
+      <div id="jobber-panel-karigars" class="hidden space-y-3">
+        <!-- Add / Link Stitcher to Jobber Team -->
+        <div class="bg-amber-50 border border-amber-300 rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h4 class="text-xs font-black text-amber-950 uppercase tracking-wide">Add Stitcher to My Team</h4>
+            <button type="button" onclick="document.getElementById('jobber-add-stitcher-body').classList.toggle('hidden')" class="text-[11px] font-bold bg-neutral-900 text-white px-3 py-1 rounded-lg">+ Add / Link Stitcher</button>
+          </div>
+          <div id="jobber-add-stitcher-body" class="hidden space-y-3 pt-2 border-t border-amber-200">
+            <div class="space-y-1.5">
+              <label class="block text-[11px] font-bold text-neutral-700">Option A: Link Existing Stitcher</label>
+              <div class="flex gap-2">
+                <select id="jobber-link-stitcher-select" class="flex-1 text-xs font-bold p-2 bg-white border border-neutral-300 rounded-lg text-neutral-900">
+                  <option value="">-- Select Stitcher --</option>
+                </select>
+                <button type="button" onclick="handleJobberLinkStitcher()" class="px-3 py-2 bg-neutral-900 text-white text-xs font-bold rounded-lg">Link</button>
+              </div>
+            </div>
+            <div class="border-t border-amber-200 pt-2 space-y-2">
+              <label class="block text-[11px] font-bold text-neutral-700">Option B: Add New Stitcher</label>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <input type="text" id="jobber-new-stitcher-name" placeholder="Full Name" class="text-xs font-semibold p-2 bg-white border border-neutral-300 rounded-lg">
+                <input type="tel" id="jobber-new-stitcher-phone" placeholder="10-digit Mobile" class="text-xs font-semibold p-2 bg-white border border-neutral-300 rounded-lg">
+                <input type="number" id="jobber-new-stitcher-rate" placeholder="Rate Rs/pc" value="30" step="0.5" class="text-xs font-semibold p-2 bg-white border border-neutral-300 rounded-lg">
+              </div>
+              <button type="button" onclick="handleJobberCreateStitcher()" class="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black rounded-lg">Save &amp; Add New Stitcher</button>
+            </div>
+          </div>
+        </div>
+        <div id="jobber-karigars-container" class="space-y-3">
+          <!-- Dynamically populated karigars -->
+        </div>
+      </div>
+
+      <!-- TAB 3: WORK ALLOCATIONS LOG -->
+      <div id="jobber-panel-allocations" class="hidden space-y-3">
+        <div id="jobber-allocations-container" class="space-y-2.5">
+          <!-- Dynamically populated allocations -->
+        </div>
+      </div>
+
+    </div>
+
+  </div>
+
+  <!-- JOBBER MODAL 1: ASSIGN PIECES & RATE TO KARIGAR -->
+  <div id="jobber-assign-modal" class="hidden fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl p-5 max-w-sm w-full space-y-4">
+      <div class="flex justify-between items-center border-b border-neutral-200 pb-2">
+        <h4 class="font-black text-base text-neutral-900 flex items-center gap-1.5">
+          <span data-i18n="assign_pieces_to_karigar_btn">Assign Work to Karigar</span>
+        </h4>
+        <button onclick="closeJobberAssignModal()" class="text-neutral-400 hover:text-neutral-900 font-bold text-xl">&times;</button>
+      </div>
+
+      <form id="jobber-assign-form" onsubmit="handleJobberAssignSubmit(event)" class="space-y-3 text-left">
+        <div>
+          <label class="block text-xs font-bold text-neutral-700 mb-1" data-i18n="select_lot_label">Select Lot: *</label>
+          <select id="jobber-assign-lot-select" required class="w-full text-xs font-bold p-2.5 bg-neutral-50 border border-neutral-300 rounded-xl focus:ring-2 focus:ring-neutral-900">
+            <!-- Dynamically populated lots -->
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-neutral-700 mb-1" data-i18n="select_karigar_label">Select Karigar: *</label>
+          <select id="jobber-assign-worker-select" required class="w-full text-xs font-bold p-2.5 bg-neutral-50 border border-neutral-300 rounded-xl focus:ring-2 focus:ring-neutral-900" onchange="handleJobberWorkerSelectChange()">
+            <!-- Dynamically populated karigars -->
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-neutral-700 mb-1" data-i18n="select_machine_label">Select Machine:</label>
+          <select id="jobber-assign-machine-select" class="w-full text-xs font-bold p-2.5 bg-neutral-50 border border-neutral-300 rounded-xl focus:ring-2 focus:ring-neutral-900">
+            <!-- Dynamically populated machines -->
+          </select>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-xs font-bold text-neutral-700 mb-1" data-i18n="pieces_assigned_label">Pieces Assigned: *</label>
+            <input type="number" id="jobber-assign-pieces" required placeholder="e.g. 150" class="w-full text-sm font-black p-2.5 bg-neutral-50 border border-neutral-300 rounded-xl focus:ring-2 focus:ring-neutral-900">
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-neutral-700 mb-1" data-i18n="rate_paid_by_jobber_label">Rate Paid by Jobber (₹/pc): *</label>
+            <input type="number" step="0.5" id="jobber-assign-rate" required placeholder="e.g. 30" class="w-full text-sm font-black text-emerald-800 p-2.5 bg-neutral-50 border border-neutral-300 rounded-xl focus:ring-2 focus:ring-neutral-900">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-neutral-700 mb-1" data-i18n="notes_label">Notes (Optional):</label>
+          <input type="text" id="jobber-assign-notes" placeholder="e.g. Inspect collar and cuff alignment" class="w-full text-xs font-semibold p-2.5 bg-neutral-50 border border-neutral-300 rounded-xl">
+        </div>
+
+        <button type="submit" id="jobber-assign-submit-btn" class="w-full py-3 bg-neutral-900 text-white rounded-xl text-sm font-black shadow-md hover:bg-neutral-800 transition-all flex items-center justify-center gap-2">
+          <span data-i18n="assign_work_order_btn">Assign Work Order</span>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- JOBBER MODAL 2: SEND LOT AHEAD TO WASHING -->
+  <div id="jobber-send-lot-modal" class="hidden fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl p-5 max-w-sm w-full space-y-4">
+      <div class="flex justify-between items-center border-b border-neutral-200 pb-2">
+        <h4 class="font-black text-base text-neutral-900 flex items-center gap-1.5">
+          <span data-i18n="send_lot_to_washing_btn">Send Lot to Washing</span>
+        </h4>
+        <button onclick="closeJobberSendLotModal()" class="text-neutral-400 hover:text-neutral-900 font-bold text-xl">&times;</button>
+      </div>
+
+      <div class="space-y-3 text-left">
+        <div class="p-3 bg-blue-50 border border-blue-200 rounded-xl">
+          <div class="text-xs text-blue-900 font-black" id="jobber-send-lot-title">Lot: --</div>
+          <div class="text-[11px] text-blue-700" id="jobber-send-lot-sub">Total Cut Pieces: --</div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-neutral-700 mb-1" data-i18n="ready_pieces_stitched_label">Completed Stitched Pieces: *</label>
+          <input type="number" id="jobber-send-pieces-input" required class="w-full text-base font-black p-3 bg-neutral-50 border-2 border-neutral-300 rounded-xl focus:ring-2 focus:ring-neutral-900">
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-neutral-700 mb-1" data-i18n="notes_to_owner_label">Notes to Owner:</label>
+          <input type="text" id="jobber-send-notes-input" placeholder="e.g. Stitching complete, ready for laundry" class="w-full text-xs font-semibold p-2.5 bg-neutral-50 border border-neutral-300 rounded-xl">
+        </div>
+
+        <button onclick="submitJobberSendLotAhead()" id="jobber-send-submit-btn" class="w-full py-3.5 bg-emerald-600 text-white rounded-xl text-sm font-black shadow-md hover:bg-emerald-700 flex items-center justify-center gap-2">
+          <span data-i18n="send_washing_notify_btn">Send to Washing & Notify Owner</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- JOBBER MODAL 3: QUICK UPDATE KARIGAR PRODUCTION -->
+  <div id="jobber-progress-modal" class="hidden fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl p-5 max-w-sm w-full space-y-4">
+      <div class="flex justify-between items-center border-b border-neutral-200 pb-2">
+        <h4 class="font-black text-base text-neutral-900 flex items-center gap-1.5">
+          <span data-i18n="update_progress_btn">Update Pieces Done</span>
+        </h4>
+        <button onclick="closeJobberProgressModal()" class="text-neutral-400 hover:text-neutral-900 font-bold text-xl">&times;</button>
+      </div>
+
+      <div class="space-y-3 text-left">
+        <div class="p-3 bg-neutral-50 border border-neutral-200 rounded-xl text-xs space-y-0.5">
+          <div class="font-black text-neutral-900" id="jobber-prog-worker-name">Karigar: --</div>
+          <div class="text-neutral-600" id="jobber-prog-lot-info">Lot: --</div>
+          <div class="text-emerald-700 font-bold" id="jobber-prog-assigned-info">Assigned: -- pcs @ ₹--/pc</div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-neutral-700 mb-1" data-i18n="completed_pieces_label">Completed Pieces: *</label>
+          <input type="number" id="jobber-prog-completed-input" required class="w-full text-base font-black p-3 bg-neutral-50 border-2 border-neutral-300 rounded-xl focus:ring-2 focus:ring-neutral-900">
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-neutral-700 mb-1" data-i18n="alteration_pieces_label">Alteration / Defect Pieces:</label>
+          <input type="number" id="jobber-prog-altered-input" value="0" class="w-full text-xs font-bold p-2.5 bg-neutral-50 border border-neutral-300 rounded-xl">
+        </div>
+
+        <button onclick="submitJobberProgressUpdate()" id="jobber-prog-submit-btn" class="w-full py-3 bg-neutral-900 text-white rounded-xl text-sm font-black shadow-md hover:bg-neutral-800 flex items-center justify-center gap-2">
+          <span data-i18n="save_progress_btn">Save Progress</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PHOTO CAPTURE MODAL (CAMERA SAMPLE SHIRT PROOF) -->
+  <div id="photo-modal" class="hidden fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl p-5 max-w-sm w-full space-y-4">
+      <div class="flex justify-between items-center border-b border-neutral-200 pb-2">
+        <h4 class="font-black text-base text-neutral-900" data-i18n="photo_modal_title">Capture Finished Sample Shirt Photo</h4>
+        <button onclick="closePhotoModal()" class="text-neutral-400 hover:text-neutral-900 font-bold text-xl">&times;</button>
+      </div>
+
+      <div class="space-y-3 text-center">
+        <!-- Image Preview -->
+        <div id="photo-preview-box" class="w-full h-56 bg-neutral-100 rounded-xl border-2 border-dashed border-neutral-300 flex flex-col items-center justify-center overflow-hidden relative">
+          <img id="photo-preview-img" class="hidden w-full h-full object-cover">
+          <div id="photo-preview-placeholder" class="text-neutral-400 space-y-1">
+            <span class="text-xs font-semibold">Capture sample shirt using camera</span>
+          </div>
+        </div>
+
+        <!-- Camera Trigger File Input -->
+        <label class="block w-full py-3 bg-neutral-900 text-white rounded-xl text-sm font-bold shadow-md cursor-pointer hover:bg-neutral-800">
+          <span data-i18n="camera_trigger_btn">Open Camera (Take Photo)</span>
+          <input type="file" id="camera-file-input" accept="image/*" capture="environment" onchange="handlePhotoSelected(event)" class="hidden">
+        </label>
+
+        <button id="photo-save-btn" onclick="submitSampleShirtPhoto()" disabled class="w-full py-3 bg-emerald-600 disabled:opacity-50 text-white rounded-xl text-sm font-bold shadow-md hover:bg-emerald-700" data-i18n="save_photo_btn">
+          Save Photo
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- COMPLETE TURNAROUND CONFIRMATION MODAL -->
+  <div id="complete-modal" class="hidden fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl p-5 max-w-sm w-full space-y-4">
+      <div class="flex justify-between items-center border-b border-neutral-200 pb-2">
+        <h4 class="font-black text-base text-neutral-900" data-i18n="complete_modal_title">Mark Lot Complete</h4>
+        <button onclick="closeCompleteModal()" class="text-neutral-400 hover:text-neutral-900 font-bold text-xl">&times;</button>
+      </div>
+
+      <div class="space-y-3 text-left">
+        <div>
+          <label class="block text-xs font-bold text-neutral-700 mb-1" data-i18n="pieces_completed_label">Completed Pieces:</label>
+          <input type="number" id="complete-pieces" class="w-full text-base font-black p-3 bg-neutral-50 border-2 border-neutral-300 rounded-xl focus:ring-2 focus:ring-neutral-900">
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-neutral-700 mb-1" data-i18n="notes_label">Notes (Optional):</label>
+          <input type="text" id="complete-notes" placeholder="e.g. Stitching completed cleanly" class="w-full text-sm font-semibold p-3 bg-neutral-50 border border-neutral-300 rounded-xl">
+        </div>
+
+        <button onclick="submitCompleteTurnaround()" class="w-full py-3.5 bg-emerald-600 text-white rounded-xl text-sm font-black shadow-md hover:bg-emerald-700" data-i18n="confirm_complete_btn">
+          Confirm Complete & Advance
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCRIPTS -->
+  <script src="/js/i18n.js?v=8.20"></script>
+  <script src="/js/api.js?v=8.20"></script>
+  <!-- IMAGE LIGHTBOX MODAL (HIGH RESOLUTION PREVIEW) -->
+  <div id="image-lightbox-modal" class="hidden fixed inset-0 bg-black/95 flex flex-col items-center justify-center p-3 sm:p-6" style="z-index: 99999;" onclick="closeImageLightbox()">
+    <div class="relative max-w-2xl w-full flex flex-col items-center max-h-[90vh]" onclick="event.stopPropagation()">
+      <div class="w-full flex items-center justify-between text-white pb-3 px-1 shrink-0">
+        <div class="min-w-0 pr-4">
+          <h4 id="lightbox-title" class="font-bold text-sm sm:text-base text-white truncate">Photo Preview</h4>
+          <span id="lightbox-caption" class="text-xs text-neutral-400 block truncate">AXIL Manufacturing</span>
+        </div>
+        <button type="button" onclick="closeImageLightbox()" class="text-neutral-400 hover:text-white text-3xl font-bold p-1 leading-none cursor-pointer">&times;</button>
+      </div>
+      <div class="w-full min-h-[300px] max-h-[75vh] flex items-center justify-center overflow-hidden rounded-2xl border border-neutral-800 bg-neutral-950 p-2 shadow-2xl">
+        <img id="lightbox-img" src="" class="max-w-full max-h-[72vh] w-auto h-auto rounded-xl block object-contain shadow-lg" style="min-height: 220px;" alt="Enlarged photo preview">
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/worker.js?v=8.20"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js?v=8.20').catch(err => console.log('SW registration failed:', err));
+    }
+
+    let workerPwaDeferredPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      workerPwaDeferredPrompt = e;
+      const btn = document.getElementById('pwa-worker-install-btn');
+      if (btn) btn.classList.remove('hidden');
+    });
+
+    window.addEventListener('appinstalled', () => {
+      workerPwaDeferredPrompt = null;
+      document.getElementById('pwa-worker-install-btn')?.classList.add('hidden');
+      console.log('AXIL Staff Portal PWA successfully installed on device');
+    });
+
+    function handleWorkerPWAInstallClick() {
+      if (workerPwaDeferredPrompt) {
+        workerPwaDeferredPrompt.prompt();
+        workerPwaDeferredPrompt.userChoice.then((choice) => {
+          if (choice.outcome === 'accepted') {
+            console.log('Worker PWA install accepted');
+          }
+          workerPwaDeferredPrompt = null;
+          document.getElementById('pwa-worker-install-btn')?.classList.add('hidden');
+        });
+      } else {
+        alert("To install AXIL Staff Portal on your device:\n\n1. Tap the browser menu (⋮) or Share button ()\n2. Select 'Add to Home Screen' or 'Install App'\n3. The dark blue AXIL Staff Portal icon will appear on your home screen!");
+      }
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,2386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AXIL — Factory Management PWA</title>
+  <link rel="manifest" href="/manifest.json?v=8.20">
+  <meta name="theme-color" content="#18181B">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="AXIL Factory">
+  <link rel="apple-touch-icon" href="/assets/icon-owner-apple.png?v=8.20">
+  <link rel="icon" type="image/png" sizes="192x192" href="/assets/icon-owner-192.png?v=8.20">
+  <link rel="icon" type="image/png" sizes="512x512" href="/assets/icon-owner-512.png?v=8.20">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Custom Styles -->
+  <link rel="stylesheet" href="/css/styles.css">
+  <script>
+    (function() {
+      try {
+        var isAuth = localStorage.getItem("axil_owner_authenticated");
+        var token = localStorage.getItem("axil_owner_token") || localStorage.getItem("axil_token");
+        var user = null;
+        try { user = JSON.parse(localStorage.getItem("axil_owner_user") || localStorage.getItem("axil_user") || "null"); } catch(e){}
+        if ((isAuth === "true" || (user && user.role === "OWNER")) && token) {
+          document.write('<style id="pwa-owner-fast-boot-style">#owner-login-gate{display:none!important;}</style>');
+        }
+      } catch(e) {}
+    })();
+  </script>
+</head>
+<body class="bg-neutral-50 text-neutral-900 min-h-screen flex flex-col">
+
+  <!-- OWNER LOGIN SECURITY GATE (AUTHENTICATION REQUIRED) -->
+  <div id="owner-login-gate" class="fixed inset-0 z-50 bg-neutral-950 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl border border-neutral-200 text-center space-y-6">
+      
+      <div class="flex flex-col items-center gap-3">
+        <div class="w-16 h-16 bg-neutral-900 rounded-2xl flex items-center justify-center shadow-lg p-2.5">
+          <img src="/assets/logo.png" alt="AXIL" class="h-full w-auto object-contain">
+        </div>
+        <div>
+          <h2 class="text-xl sm:text-2xl font-black text-neutral-900 tracking-tight" data-i18n="owner_login_title">Factory Owner Login</h2>
+          <p class="text-xs text-neutral-500 mt-1" data-i18n="owner_login_sub">Enter factory owner credentials to access the management dashboard</p>
+        </div>
+      </div>
+
+      <!-- Error banner if wrong password -->
+      <div id="owner-login-error" class="hidden bg-red-50 border border-red-200 text-red-700 text-xs font-bold p-3 rounded-xl">
+        Incorrect username or password. Please try again.
+      </div>
+
+      <form id="owner-login-form" onsubmit="handleOwnerLoginSubmit(event)" class="space-y-4 text-left">
+        <div>
+          <label class="block text-xs font-bold text-neutral-700 mb-1" data-i18n="username">Username:</label>
+          <input type="text" id="owner-username-input" placeholder="Enter username" autocomplete="username" required class="w-full text-sm font-bold p-3 bg-neutral-50 border-2 border-neutral-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-neutral-900 focus:bg-white text-neutral-900">
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-neutral-700 mb-1" data-i18n="password">Password:</label>
+          <input type="password" id="owner-password-input" placeholder="••••••••" autocomplete="current-password" required class="w-full text-sm font-bold p-3 bg-neutral-50 border-2 border-neutral-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-neutral-900 focus:bg-white text-neutral-900">
+        </div>
+
+        <button type="submit" id="owner-login-submit-btn" class="w-full py-3.5 bg-neutral-900 hover:bg-neutral-800 text-white rounded-xl text-sm font-black shadow-lg transition-all flex items-center justify-center gap-2">
+          <span data-i18n="login_owner_btn">Log In to Owner Portal</span>
+        </button>
+      </form>
+
+      <div class="text-[11px] text-neutral-400">
+        AXIL Garment Manufacturing • Encrypted Session
+      </div>
+
+    </div>
+  </div>
+
+  <!-- TOP HEADER -->
+  <header class="bg-white border-b border-neutral-200 sticky top-0 z-30 px-4 py-2.5 flex items-center justify-between shadow-xs">
+    <div class="flex items-center gap-3">
+      <!-- Mobile hamburger toggle -->
+      <button id="mobile-menu-btn" class="lg:hidden p-1.5 rounded-md hover:bg-neutral-100 text-neutral-600">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
+      </button>
+      
+      <!-- Brand Logo -->
+      <div class="flex items-center gap-2">
+        <img src="/assets/logo.png" alt="AXIL Logo" class="h-9 w-auto object-contain">
+      </div>
+    </div>
+
+    <!-- Search & Global Actions -->
+    <div class="flex items-center gap-3">
+      <!-- Global Quick Search -->
+      <div class="relative hidden sm:block w-64 md:w-80">
+        <input type="text" id="global-search-input" placeholder="Search order, lot, karigar, design..." 
+               class="w-full pl-9 pr-3 py-1.5 text-xs bg-neutral-100 border border-neutral-200 rounded-lg focus:outline-none focus:bg-white focus:ring-1 focus:ring-neutral-400">
+        <svg class="w-4 h-4 text-neutral-400 absolute left-2.5 top-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 1114 0z"></path></svg>
+      </div>
+
+      <!-- Language Selector -->
+      <div class="flex items-center bg-neutral-100 rounded-lg p-0.5 text-xs font-medium">
+        <button onclick="setLanguage('en')" class="px-2 py-1 rounded lang-btn" id="lang-en">EN</button>
+        <button onclick="setLanguage('hi')" class="px-2 py-1 rounded lang-btn" id="lang-hi">हिन्दी</button>
+        <button onclick="setLanguage('gu')" class="px-2 py-1 rounded lang-btn" id="lang-gu">ગુજ</button>
+      </div>
+
+      <!-- Link to Karigar Portal -->
+            <!-- PWA Install Button -->
+      <button id="pwa-install-btn" onclick="handlePWAInstallClick()" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 bg-gradient-to-r from-purple-700 to-indigo-800 text-white rounded-lg text-xs font-bold hover:opacity-90 transition-all shadow-xs btn-tactile">
+        <span>Install PWA</span>
+      </button>
+
+      <a href="/worker.html" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 bg-neutral-800 text-white rounded-lg text-xs font-medium hover:bg-neutral-700 transition-colors">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"></path></svg>
+        <span data-i18n="worker_portal">Karigar Touch Screen</span>
+      </a>
+
+      <!-- Notifications -->
+      <div class="relative">
+        <button id="notif-btn" class="p-2 rounded-lg hover:bg-neutral-100 relative text-neutral-600">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"></path></svg>
+          <span id="notif-count-badge" class="hidden absolute top-1 right-1 w-2 h-2 bg-red-600 rounded-full"></span>
+        </button>
+        <!-- Notif Dropdown -->
+        <div id="notif-dropdown" class="hidden absolute right-0 mt-2 w-80 bg-white border border-neutral-200 rounded-xl shadow-xl z-50 p-3 max-h-96 overflow-y-auto">
+          <div class="font-semibold text-xs text-neutral-500 uppercase tracking-wider mb-2">Factory Alerts</div>
+          <div id="notif-list" class="space-y-2 text-xs">
+            <div class="text-neutral-400 py-3 text-center">No new notifications</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Logout / User profile -->
+      <button id="logout-btn" class="text-xs text-red-600 hover:text-red-700 font-medium px-2 py-1.5 rounded hover:bg-red-50">
+        <span data-i18n="logout">Log Out</span>
+      </button>
+    </div>
+  </header>
+
+  <div class="flex flex-1 overflow-hidden">
+    <!-- SIDEBAR NAVIGATION -->
+    <aside id="sidebar" class="w-64 bg-white border-r border-neutral-200 flex flex-col shrink-0 lg:static fixed inset-y-0 left-0 z-40 transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-in-out">
+      <div class="p-3 border-b border-neutral-100 flex items-center justify-between lg:hidden">
+        <span class="font-bold text-sm">Navigation</span>
+        <button id="close-sidebar-btn" class="p-1 rounded text-neutral-400 hover:text-neutral-600">&times;</button>
+      </div>
+
+      <nav class="flex-1 p-3 space-y-1 overflow-y-auto text-xs font-medium text-neutral-600">
+        <a href="#dashboard" class="nav-link flex items-center gap-2.5 px-3 py-2 rounded-lg text-neutral-900 bg-neutral-100 font-semibold" data-section="dashboard">
+          <svg class="w-4 h-4 text-neutral-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path></svg>
+          <span data-i18n="dashboard">Dashboard</span>
+        </a>
+
+
+        <a href="#lots" class="nav-link flex items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-neutral-50 hover:text-neutral-900 transition-colors" data-section="lots">
+          <svg class="w-4 h-4 text-neutral-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
+          <span data-i18n="lot_tracking">Manufacturing & Lots</span>
+        </a>
+
+        <a href="#dealers" class="nav-link flex items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-neutral-50 hover:text-neutral-900 transition-colors" data-section="dealers">
+          <svg class="w-4 h-4 text-neutral-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"></path></svg>
+          <span data-i18n="fabric_dealers">Fabric Dealers</span>
+        </a>
+
+        <a href="#handover" class="nav-link flex items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-neutral-50 hover:text-neutral-900 transition-colors" data-section="handover">
+          <svg class="w-4 h-4 text-neutral-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"></path></svg>
+          <span data-i18n="department_handover">Handover & Shortages</span>
+        </a>
+
+        <a href="#workers" class="nav-link flex items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-neutral-50 hover:text-neutral-900 transition-colors" data-section="workers">
+          <svg class="w-4 h-4 text-neutral-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+          <span data-i18n="workers">Workers / Karigars</span>
+        </a>
+
+        <a href="#jobbers" class="nav-link flex items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-neutral-50 hover:text-neutral-900 transition-colors" data-section="jobbers">
+          <svg class="w-4 h-4 text-neutral-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"></path></svg>
+          <span data-i18n="jobbers_machines">Jobbers & Machines</span>
+        </a>
+
+        <a href="#costing" class="nav-link flex items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-neutral-50 hover:text-neutral-900 transition-colors" data-section="costing">
+          <svg class="w-4 h-4 text-neutral-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+          <span data-i18n="costing_payments">Costing & Payments</span>
+        </a>
+
+        <a href="#godown" class="nav-link flex items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-neutral-50 hover:text-neutral-900 transition-colors" data-section="godown">
+          <svg class="w-4 h-4 text-neutral-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"></path></svg>
+          <span data-i18n="godown">Godown / Stock</span>
+        </a>
+
+        <a href="#reports" class="nav-link flex items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-neutral-50 hover:text-neutral-900 transition-colors" data-section="reports">
+          <svg class="w-4 h-4 text-neutral-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
+          <span data-i18n="reports">Reports & Analytics</span>
+        </a>
+
+        <a href="#masters" class="nav-link flex items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-neutral-50 hover:text-neutral-900 transition-colors" data-section="masters">
+          <svg class="w-4 h-4 text-neutral-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+          <span data-i18n="settings">Factory Masters</span>
+        </a>
+      </nav>
+
+      <!-- Sidebar footer with system info -->
+      <div class="p-3 border-t border-neutral-100 text-[11px] text-neutral-400">
+        <div>AXIL v1.0 Production PWA</div>
+        <div class="text-[10px]">Embedded SQLite (WAL Mode)</div>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT AREA -->
+    <main class="flex-1 overflow-y-auto p-4 md:p-6" id="main-content">
+      
+      <!-- 1. DASHBOARD SECTION -->
+      <section id="section-dashboard" class="content-section space-y-6">
+
+        <!-- FABRIC IN FACTORY SUMMARY (UNCLE SPEC) -->
+        <div onclick="openFabricBreakdownModal()" class="cursor-pointer bg-gradient-to-r from-blue-900 to-indigo-950 p-5 rounded-2xl text-white shadow-md space-y-3 hover:ring-2 hover:ring-blue-400 hover:shadow-lg transition-all group" title="Click to view lot-by-lot fabric breakdown">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/10 pb-3">
+            <div>
+              <div class="flex items-center gap-2">
+                <h3 class="text-sm font-black uppercase tracking-wider text-white" data-i18n="fabric_in_stock">Fabric in Stock</h3>
+                <span class="text-[10px] bg-blue-500/30 text-blue-200 px-2 py-0.5 rounded-full font-bold group-hover:bg-blue-400 group-hover:text-white transition-all">Click for lot breakdown</span>
+              </div>
+              <p class="text-xs text-blue-200 mt-0.5">Real-time inward, consumed & remnant fabric lying in factory</p>
+            </div>
+            <span class="text-xs font-bold bg-white/15 group-hover:bg-white/25 px-3 py-1 rounded-full text-blue-100 border border-white/20 self-start sm:self-auto flex items-center gap-1.5 transition-all">
+              <span data-i18n="view_lot_breakdown">View Lot Breakdown</span>
+              <svg class="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <!-- Remnant Fabric Left (Key Uncle Metric) -->
+            <div class="bg-white/10 backdrop-blur-xs p-4 rounded-xl border border-white/15">
+              <div class="text-[11px] font-bold uppercase tracking-wider text-amber-300" data-i18n="remnant_fabric">Remnant Fabric Left</div>
+              <div class="text-2xl sm:text-3xl font-black text-amber-400 mt-1" id="dash-fabric-remnant">-- m</div>
+              <div class="text-[11px] text-blue-200 mt-0.5">Lying in factory cutting room</div>
+            </div>
+
+            <!-- Total Inward Fabric -->
+            <div class="bg-white/10 backdrop-blur-xs p-4 rounded-xl border border-white/15">
+              <div class="text-[11px] font-bold uppercase tracking-wider text-blue-200" data-i18n="total_fabric_received">Total Inward Fabric</div>
+              <div class="text-2xl sm:text-3xl font-black text-white mt-1" id="dash-fabric-received">-- m</div>
+              <div class="text-[11px] text-blue-200 mt-0.5">From textile mill dealers</div>
+            </div>
+
+            <!-- Fabric Consumed in Cut Lots -->
+            <div class="bg-white/10 backdrop-blur-xs p-4 rounded-xl border border-white/15">
+              <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-300" data-i18n="fabric_consumed">Fabric Consumed in Cutting</div>
+              <div class="text-2xl sm:text-3xl font-black text-emerald-400 mt-1" id="dash-fabric-used">-- m</div>
+              <div class="text-[11px] text-blue-200 mt-0.5">In active production lots</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- DAILY FACTORY FLOOR STREAM & 9 PM CLOSING REPORT (OWNER LIVE AUDIT) -->
+        <div class="bg-white rounded-xl border border-neutral-200 shadow-2xs p-4 sm:p-5 space-y-4">
+          <!-- Industrial Header (Single Unified Floor Stream, Auto 9 PM Closing) -->
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-neutral-100 pb-3.5">
+            <div>
+              <div class="flex items-center gap-2">
+                <h3 id="dash-stream-main-title" class="text-sm font-bold text-neutral-900 tracking-wide" data-i18n="live_floor_activity_title">
+                  Today's Live Floor Production Activity
+                </h3>
+                <span id="dash-stream-status-badge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
+                  <span id="dash-stream-status-text">Live Operations</span>
+                </span>
+              </div>
+              <p id="dash-stream-subtitle" class="text-xs text-neutral-500 mt-0.5" data-i18n="live_floor_activity_sub">
+                Real-time updates from fabric inward to cutting, stitching, washing, and godown stock with timestamps
+              </p>
+            </div>
+
+            <!-- Header Controls: Subtle View Toggle + Refresh -->
+            <div class="flex items-center gap-2">
+              <button type="button" id="btn-stream-toggle-view" onclick="toggleStreamViewMode()" class="text-xs text-neutral-500 hover:text-neutral-900 font-medium underline transition-colors">
+                Preview 9 PM closing ledger
+              </button>
+              <button onclick="loadDailyFactoryActivity()" class="p-1.5 bg-neutral-50 hover:bg-neutral-100 text-neutral-600 rounded-lg text-xs font-medium transition-all border border-neutral-200" title="Refresh" data-i18n-title="refresh_btn">
+                              </button>
+            </div>
+          </div>
+
+          <!-- VIEW A: LIVE REAL-TIME FLOOR ACTIVITY FEED -->
+          <div id="dash-daily-live-view" class="space-y-3">
+            <div id="dash-daily-stream-container" class="space-y-3 max-h-[500px] overflow-y-auto pr-1">
+              <div class="text-center py-6 text-neutral-400 text-xs font-semibold">
+                <span data-i18n="live_activity_loading">Loading live factory activity...</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- VIEW B: 9 PM DAILY CLOSING FACTORY REPORT (UNCLE SPEC) -->
+          <div id="dash-daily-closing-view" class="hidden space-y-4">
+            <div class="bg-neutral-900 p-4 rounded-xl text-white space-y-3 border border-neutral-800">
+              <div class="flex items-center justify-between border-b border-white/10 pb-2">
+                <div>
+                  <h4 class="text-xs font-bold uppercase tracking-wider text-neutral-300" id="closing-report-header-date" data-i18n="closing_report_title">
+                    Daily Floor Production Closing Ledger
+                  </h4>
+                  <p class="text-[11px] text-neutral-400" data-i18n="closing_report_sub">Department-wise production and finished shirts completed by 9:00 PM</p>
+                </div>
+                <span class="text-xs bg-white/10 text-neutral-200 border border-white/10 font-bold px-2.5 py-1 rounded-lg">
+                  9 PM Final Ledger
+                </span>
+              </div>
+
+              <!-- Closing KPI 7-Stage Metrics -->
+              <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 text-center" id="closing-metrics-grid">
+                <!-- Populated dynamically -->
+              </div>
+            </div>
+
+            <!-- Active Lots Today Closing Progress -->
+            <div class="border border-neutral-200 rounded-xl overflow-hidden">
+              <div class="bg-neutral-100 px-4 py-2.5 font-bold text-xs text-neutral-800 flex justify-between items-center border-b border-neutral-200">
+                <span data-i18n="lot_status_today_title">Lot-by-Lot Status Today</span>
+                <span class="text-[11px] text-neutral-500" data-i18n="click_to_view_journey">Click on any lot to view full journey</span>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs">
+                  <thead class="bg-neutral-50 text-neutral-600 border-b border-neutral-200 font-semibold">
+                    <tr>
+                      <th class="py-2.5 px-3">Lot #</th>
+                      <th class="py-2.5 px-3">Design</th>
+                      <th class="py-2.5 px-3" data-i18n="bundle_size_col">Bundle Size</th>
+                      <th class="py-2.5 px-3" data-i18n="pieces_today_col">Today's Output</th>
+                      <th class="py-2.5 px-3" data-i18n="cumulative_total_col">Ready / Total Lot</th>
+                      <th class="py-2.5 px-3" data-i18n="progress_col">Progress</th>
+                      <th class="py-2.5 px-3" data-i18n="status_col">Status</th>
+                      <th class="py-2.5 px-3 text-right" data-i18n="journey_col">Journey</th>
+                    </tr>
+                  </thead>
+                  <tbody id="closing-lots-tbody" class="divide-y divide-neutral-100 font-medium">
+                    <tr><td colspan="8" class="text-center py-4 text-neutral-400">Loading closing lots...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Worker Daily Output Closing Table -->
+            <div class="border border-neutral-200 rounded-xl overflow-hidden">
+              <div class="bg-neutral-100 px-4 py-2.5 font-bold text-xs text-neutral-800 flex justify-between items-center border-b border-neutral-200">
+                <span data-i18n="worker_contribution_title">Worker Floor Contribution</span>
+                <span class="text-[11px] text-neutral-500" data-i18n="worker_piece_speed_audit">Piece Rate & Speed Audit</span>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs">
+                  <thead class="bg-neutral-50 text-neutral-600 border-b border-neutral-200 font-semibold">
+                    <tr>
+                      <th class="py-2.5 px-3" data-i18n="worker_col">Karigar</th>
+                      <th class="py-2.5 px-3" data-i18n="machine_col">Machine</th>
+                      <th class="py-2.5 px-3" data-i18n="role_col">Role</th>
+                      <th class="py-2.5 px-3" data-i18n="pieces_made_today_col">Pieces Made Today</th>
+                      <th class="py-2.5 px-3" data-i18n="avg_speed_col">Avg Speed</th>
+                      <th class="py-2.5 px-3 text-right" data-i18n="today_earnings_col">Today's Earnings</th>
+                    </tr>
+                  </thead>
+                  <tbody id="closing-workers-tbody" class="divide-y divide-neutral-100 font-medium">
+                    <tr><td colspan="6" class="text-center py-4 text-neutral-400">Loading worker contributions...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- WASHER ASSIGNMENT INTERACTIVE PANEL (UNCLE SPEC) -->
+        <div id="dash-washer-assignment-section" class="bg-amber-50/90 border-2 border-amber-300 rounded-2xl p-4 sm:p-5 shadow-xs space-y-3">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <div>
+                <h3 class="text-sm font-black text-amber-950 uppercase tracking-wide" data-i18n="assign_washer_title">
+                  Stitching Finished Lots - Washer Assignment
+                </h3>
+                <p class="text-xs text-amber-800" data-i18n="assign_washer_sub">
+                  Stitching is complete for this lot. Select and notify the washer / laundry here.
+                </p>
+              </div>
+            </div>
+            <span id="dash-waiting-washers-count" class="bg-amber-600 text-white font-black text-xs px-2.5 py-1 rounded-full">0 Pending</span>
+          </div>
+
+          <div id="dash-waiting-washers-list" class="space-y-3">
+            <div class="text-center py-4 text-amber-700 text-xs font-medium" data-i18n="no_washer_pending">No lots currently waiting for washer assignment.</div>
+          </div>
+        </div>
+
+        <!-- UNIFIED 9-STAGE LIVE MANUFACTURING FLOOR STATUS & PIPELINE -->
+        <div class="bg-white p-4 sm:p-5 rounded-2xl border border-neutral-200 shadow-xs space-y-3.5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-neutral-100 pb-3">
+            <div>
+              <h3 class="text-sm font-black text-neutral-900 uppercase tracking-wide flex items-center gap-2">
+                <span data-i18n="unified_floor_pipeline_title">Live Manufacturing Floor Status (9-Stage Pipeline)</span>
+              </h3>
+              <p class="text-xs text-neutral-500 mt-0.5" data-i18n="stage_pipeline_path">
+                Fabric Godown &rarr; Cutting &rarr; Stitching &rarr; Screen Printing &rarr; Embroidery &rarr; Washing &rarr; Gaaj-Button &rarr; Press & Pack &rarr; Finished Godown
+              </p>
+            </div>
+            <span class="text-xs font-bold bg-blue-50 text-blue-900 border border-blue-200 px-2.5 py-1 rounded-lg shrink-0 self-start sm:self-auto" data-i18n="live_floor_realtime_badge">
+              Real-Time 9-Stage Floor Balance
+            </span>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-9 gap-2.5 text-center" id="dash-stage-funnel-grid">
+            <!-- Dynamically populated 9 unified stage cards -->
+          </div>
+          <div id="dash-stage-lots-detail" class="hidden mt-3 p-3.5 bg-neutral-50 border border-neutral-200 rounded-xl space-y-2">
+            <!-- Populated when user clicks a stage card -->
+          </div>
+        </div>
+
+        <!-- CUT MATERIAL & KARIGAR ASSIGNMENT TRACKER (UNCLE SPEC) -->
+        <div class="bg-white rounded-2xl border border-neutral-200 shadow-xs p-4 sm:p-5 space-y-3">
+          <div class="flex items-center justify-between border-b border-neutral-100 pb-3">
+            <div>
+              <h3 class="text-sm font-black text-neutral-900 uppercase tracking-wide flex items-center gap-2">
+                <span data-i18n="cut_material_tracker_title">Cut Material & Assigned Karigars Tracker</span>
+              </h3>
+              <p class="text-xs text-neutral-500 mt-0.5" data-i18n="cut_material_tracker_sub">Who received cut material, remaining fabric, and current stage</p>
+            </div>
+            <span class="text-xs font-bold bg-blue-50 text-blue-800 border border-blue-200 px-2.5 py-1 rounded-lg" id="dash-cut-lots-summary">
+              --
+            </span>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-neutral-50 text-neutral-500 border-b border-neutral-200 font-semibold">
+                <tr>
+                  <th class="py-2.5 px-3">Lot #</th>
+                  <th class="py-2.5 px-3">Design</th>
+                  <th class="py-2.5 px-3">Cut Pieces</th>
+                  <th class="py-2.5 px-3">Remnant Fabric</th>
+                  <th class="py-2.5 px-3" data-i18n="assigned_to_karigar_col">Assigned Karigar / Worker</th>
+                  <th class="py-2.5 px-3">Current Dept</th>
+                  <th class="py-2.5 px-3">Status</th>
+                </tr>
+              </thead>
+              <tbody id="dash-cutting-material-tbody" class="divide-y divide-neutral-100 font-medium">
+                <tr><td colspan="7" class="py-4 text-center text-neutral-400">Loading cut material...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Top Stats Row -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
+          <div class="bg-white p-4 rounded-xl border border-neutral-200 shadow-2xs">
+            <div class="text-xs font-medium text-neutral-500 uppercase tracking-wider mb-1" data-i18n="workers">Factory Karigars & Cutters</div>
+            <div class="flex items-baseline gap-2">
+              <span id="dash-total-workers" class="text-2xl font-bold text-neutral-900">--</span>
+              <span class="text-xs text-neutral-400">Total Registered</span>
+            </div>
+            <div class="text-[11px] text-neutral-400 mt-1">Floor operators & jobbers</div>
+          </div>
+
+          <div class="bg-white p-4 rounded-xl border border-neutral-200 shadow-2xs">
+            <div class="text-xs font-medium text-neutral-500 uppercase tracking-wider mb-1" data-i18n="godown">Finished Stock (Godown)</div>
+            <div class="text-2xl font-bold text-emerald-600" id="dash-godown-stock">--</div>
+            <div class="text-[11px] text-neutral-400 mt-1">Ready finished shirts</div>
+          </div>
+
+          <div class="bg-white p-4 rounded-xl border border-neutral-200 shadow-2xs">
+            <div class="text-xs font-medium text-neutral-500 uppercase tracking-wider mb-1" data-i18n="active_lots">Lots In Production</div>
+            <div class="text-2xl font-bold text-neutral-900" id="dash-active-lots-count">--</div>
+            <div class="text-[11px] text-neutral-400 mt-1">Across all departments</div>
+          </div>
+
+          <div class="bg-white p-4 rounded-xl border border-neutral-200 shadow-2xs">
+            <div class="text-xs font-medium text-neutral-500 uppercase tracking-wider mb-1" data-i18n="pending_alterations">Pending Alterations</div>
+            <div class="text-2xl font-bold text-amber-600" id="dash-pending-alterations">--</div>
+            <div class="text-[11px] text-neutral-400 mt-1">Karigar defect notices</div>
+          </div>
+        </div>
+
+        <!-- Live Production Graphs on Dashboard -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <!-- Daily Production Trend Graph -->
+          <div class="bg-white p-4 rounded-xl border border-neutral-200 shadow-2xs">
+            <div class="flex items-center justify-between mb-3">
+              <div>
+                <h3 class="text-sm font-bold text-neutral-900">Daily Factory Production Output</h3>
+                <p class="text-[11px] text-neutral-400">Total finished shirt pieces stitched per day</p>
+              </div>
+              <span class="px-2 py-0.5 text-[10px] font-bold bg-neutral-100 text-neutral-700 rounded">14-Day Trend</span>
+            </div>
+            <div class="h-64 relative">
+              <canvas id="dash-chart-daily-trend"></canvas>
+            </div>
+          </div>
+
+          <!-- Karigar Speed Leaderboard Graph -->
+          <div class="bg-white p-4 rounded-xl border border-neutral-200 shadow-2xs">
+            <div class="flex items-center justify-between mb-3">
+              <div>
+                <h3 class="text-sm font-bold text-neutral-900">Karigar Production Velocity</h3>
+                <p class="text-[11px] text-neutral-400">Average stitching speed (Pieces / Hour)</p>
+              </div>
+              <span class="px-2 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-800 rounded">Speed Leaderboard</span>
+            </div>
+            <div class="h-64 relative">
+              <canvas id="dash-chart-karigar-speed"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2 Column Layout: Active Lots & Recent Shortages/Alterations -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <!-- Active Lots Table -->
+          <div class="bg-white rounded-xl border border-neutral-200 shadow-2xs p-4">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-bold text-neutral-900">Active Production Lots</h3>
+              <a href="#lots" class="text-xs text-neutral-500 hover:text-neutral-900 font-medium">View all &rarr;</a>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead>
+                  <tr class="text-neutral-400 border-b border-neutral-100">
+                    <th class="pb-2 font-medium">Lot #</th>
+                    <th class="pb-2 font-medium">Design</th>
+                    <th class="pb-2 font-medium">Cut Pcs</th>
+                    <th class="pb-2 font-medium">Current Dept</th>
+                    <th class="pb-2 font-medium">Status</th>
+                  </tr>
+                </thead>
+                <tbody id="dash-active-lots-table" class="divide-y divide-neutral-100">
+                  <tr><td colspan="5" class="py-4 text-center text-neutral-400">Loading lots...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Shortages & Alterations Attention List -->
+          <div class="bg-white rounded-xl border border-neutral-200 shadow-2xs p-4 space-y-4">
+            <div>
+              <h3 class="text-sm font-bold text-red-600 mb-2 flex items-center gap-1.5">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+                Handover Shortages (Missing Pieces)
+              </h3>
+              <div id="dash-shortages-list" class="space-y-2 text-xs">
+                <div class="text-neutral-400 text-center py-2">No active shortages detected</div>
+              </div>
+            </div>
+
+            <div class="pt-3 border-t border-neutral-100">
+              <h3 class="text-sm font-bold text-amber-600 mb-2">Karigar Alteration Alerts</h3>
+              <div id="dash-alterations-list" class="space-y-2 text-xs">
+                <div class="text-neutral-400 text-center py-2">No pending alterations</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- LIVE MOVEMENT & HANDOVER NOTIFICATIONS FEED (UNCLE SPEC) -->
+        <div class="bg-white rounded-2xl border border-neutral-200 shadow-2xs p-4 sm:p-5 space-y-3">
+          <div class="flex items-center justify-between border-b border-neutral-100 pb-3">
+            <div>
+              <h3 class="text-sm font-black text-neutral-900 uppercase tracking-wide flex items-center gap-2">
+                <span data-i18n="live_movement_feed_title">Live Stage Movement & Handover Notifications</span>
+              </h3>
+              <p class="text-xs text-neutral-500 mt-0.5" data-i18n="live_movement_feed_sub">Live records of cutting taken, cutting &rarr; stitching, stitching &rarr; washing, washing &rarr; gaaj-button, gaaj &rarr; press</p>
+            </div>
+            <span class="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200 flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-emerald-600 animate-pulse"></span>
+              Live Feed
+            </span>
+          </div>
+
+          <div id="dash-live-movement-feed" class="space-y-2.5 max-h-80 overflow-y-auto text-xs">
+            <div class="text-neutral-400 text-center py-4">No recent stage movement alerts</div>
+          </div>
+        </div>
+      </section>
+
+
+
+
+      <!-- 4. MANUFACTURING & LOT TRACKING -->
+      <section id="section-lots" class="content-section hidden space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-xl border border-neutral-200">
+          <div>
+            <h2 class="text-base font-bold text-neutral-900" data-i18n="lot_tracking">Manufacturing & Lot Tracking</h2>
+            <p class="text-xs text-neutral-500">Cutting master lots, flexible process routes, piece tracking</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="open-new-lot-modal-btn" class="px-3.5 py-1.5 bg-neutral-900 text-white text-xs font-semibold rounded-lg hover:bg-neutral-800 btn-tactile">
+              + Create New Lot (Cutting)
+            </button>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-xl border border-neutral-200 overflow-hidden shadow-2xs">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-neutral-50 border-b border-neutral-200 text-neutral-500">
+                <tr>
+                  <th class="py-2.5 px-4 font-semibold">Lot #</th>
+                  <th class="py-2.5 px-4 font-semibold">Design</th>
+                  <th class="py-2.5 px-4 font-semibold" data-i18n="cut_pieces_col">Cut Pieces & Colors</th>
+                  <th class="py-2.5 px-4 font-semibold">Fabric Consumed</th>
+                  <th class="py-2.5 px-4 font-semibold" data-i18n="current_dept_worker_col">Current Department & Worker</th>
+                  <th class="py-2.5 px-4 font-semibold">Status</th>
+                  <th class="py-2.5 px-4 font-semibold text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody id="lots-tbody" class="divide-y divide-neutral-100">
+                <tr><td colspan="7" class="py-6 text-center text-neutral-400">Loading lots...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+
+
+      <!-- FABRIC DEALERS & TEXTILE MILLS SOURCING -->
+      <section id="section-dealers" class="content-section hidden space-y-6">
+        <!-- Top Action Header -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-xl border border-neutral-200 shadow-2xs">
+          <div>
+            <h2 class="text-base font-bold text-neutral-900" data-i18n="fabric_dealers_title">Fabric Dealers & Textile Mills</h2>
+            <p class="text-xs text-neutral-500" data-i18n="fabric_dealers_subtitle">Track fabric sourcing, godown arrival dates, roll quantities, lot consumption & shirt costing</p>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <div class="relative">
+              <input type="text" id="dealers-search-input" oninput="filterDealersCards()" placeholder="Search dealer, fabric, challan..." class="pl-8 pr-3 py-1.5 text-xs bg-neutral-50 border border-neutral-300 rounded-lg text-neutral-900 focus:outline-none focus:ring-1 focus:ring-neutral-900 w-52 sm:w-60 font-medium">
+              <svg class="w-3.5 h-3.5 text-neutral-400 absolute left-2.5 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+            </div>
+            <button id="open-dealer-inward-modal-btn" class="px-3.5 py-1.5 bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-semibold rounded-lg btn-tactile flex items-center gap-1.5 shadow-2xs">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+              <span>Log Fabric Inward</span>
+            </button>
+            <button id="open-add-dealer-modal-btn" class="px-3 py-1.5 bg-neutral-100 hover:bg-neutral-200 text-neutral-800 text-xs font-semibold rounded-lg btn-tactile flex items-center gap-1">
+              <span>Add Dealer</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Fleet KPI Summary Cards -->
+        <div class="grid grid-cols-2 lg:grid-cols-5 gap-3" id="dealers-kpi-container">
+          <div class="bg-white p-3.5 rounded-xl border border-neutral-200 shadow-2xs">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-neutral-500 mb-1">Active Mills / Dealers</div>
+            <div class="text-xl font-black text-neutral-900" id="kpi-total-dealers">--</div>
+            <div class="text-[10px] text-neutral-400 mt-0.5">Approved fabric suppliers</div>
+          </div>
+          <div class="bg-white p-3.5 rounded-xl border border-neutral-200 shadow-2xs">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-neutral-500 mb-1">Total Fabric Sourced</div>
+            <div class="text-xl font-black text-blue-900" id="kpi-total-meters-bought">-- m</div>
+            <div class="text-[10px] text-neutral-400 mt-0.5">Total meters purchased</div>
+          </div>
+          <div class="bg-white p-3.5 rounded-xl border border-neutral-200 shadow-2xs">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-neutral-500 mb-1">Total Sourcing Spend</div>
+            <div class="text-xl font-black text-emerald-800" id="kpi-total-sourcing-spend">₹--</div>
+            <div class="text-[10px] text-neutral-400 mt-0.5">Total inward bill value</div>
+          </div>
+          <div class="bg-white p-3.5 rounded-xl border border-neutral-200 shadow-2xs">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-neutral-500 mb-1">Fabric in Godown</div>
+            <div class="text-xl font-black text-amber-700" id="kpi-total-meters-godown">-- m</div>
+            <div class="text-[10px] text-neutral-400 mt-0.5">Available for production</div>
+          </div>
+          <div class="bg-white p-3.5 rounded-xl border border-neutral-200 shadow-2xs col-span-2 lg:col-span-1">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-neutral-500 mb-1">Lots Produced</div>
+            <div class="text-xl font-black text-purple-900" id="kpi-total-lots-produced">-- Lots</div>
+            <div class="text-[10px] text-neutral-500 mt-0.5 font-medium" id="kpi-total-pieces-produced">-- shirts cut</div>
+          </div>
+        </div>
+
+        <!-- Dealers Directory List -->
+        <div id="dealers-list-container" class="space-y-5">
+          <div class="text-center py-8 text-neutral-400 text-xs font-semibold">Loading fabric dealers sourcing data...</div>
+        </div>
+      </section>
+
+      <!-- 5. DEPARTMENT HANDOVER & SHORTAGES -->
+      <section id="section-handover" class="content-section hidden space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-xl border border-neutral-200">
+          <div>
+            <h2 class="text-base font-bold text-neutral-900" data-i18n="department_handover">Department Handover & Shortage Spotting</h2>
+            <p class="text-xs text-neutral-500">Department A dispatches pieces &rarr; Department B counts and confirms pieces</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="open-send-movement-modal-btn" class="px-3.5 py-1.5 bg-neutral-900 text-white text-xs font-semibold rounded-lg hover:bg-neutral-800 btn-tactile">
+              + Send Pieces Forward
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <!-- Pending Confirmations -->
+          <div class="bg-white rounded-xl border border-neutral-200 shadow-2xs p-4">
+            <h3 class="text-sm font-bold text-neutral-900 mb-3">Pending Incoming Handovers (Count & Confirm)</h3>
+            <div id="pending-handovers-list" class="space-y-3 text-xs">
+              <div class="text-neutral-400 text-center py-4">No incoming handovers pending confirmation</div>
+            </div>
+          </div>
+
+          <!-- Confirmed Shortages Log -->
+          <div class="bg-white rounded-xl border border-neutral-200 shadow-2xs p-4">
+            <h3 class="text-sm font-bold text-red-600 mb-3">Recorded Handover Shortages Log</h3>
+            <div id="recorded-shortages-list" class="space-y-3 text-xs">
+              <div class="text-neutral-400 text-center py-4">No shortages logged</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+
+
+      <!-- 6. WORKERS DIRECTORY -->
+      <section id="section-workers" class="content-section hidden space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-xl border border-neutral-200">
+          <div>
+            <h2 class="text-base font-bold text-neutral-900" data-i18n="workers">Factory Workers & Karigars</h2>
+            <p class="text-xs text-neutral-500">Profiles, assigned machine, piece rates, 4-digit touch login PINs</p>
+          </div>
+          <button id="open-new-worker-modal-btn" class="px-3.5 py-1.5 bg-neutral-900 text-white text-xs font-semibold rounded-lg hover:bg-neutral-800 btn-tactile">
+            + Add Worker
+          </button>
+        </div>
+
+        <!-- EMPLOYEE DEEP INSPECTOR & DATE-WISE TIMELINE (PROMPT 8) -->
+        <div class="bg-white p-5 rounded-xl border border-neutral-200 shadow-2xs space-y-5">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-neutral-100 pb-4">
+            <div>
+              <div class="flex items-center gap-2">
+                <h3 class="text-sm font-bold text-neutral-900" data-i18n="insp_section_title">Employee Turnaround Days & Daily Work Output Inspector</h3>
+              </div>
+              <p class="text-xs text-neutral-500 mt-0.5" data-i18n="insp_section_desc">Select an employee and date to inspect total days taken to finish each lot and exact day-by-day piece output breakdown</p>
+            </div>
+
+            <!-- Inspector Filter Controls -->
+            <div class="flex flex-wrap items-center gap-2.5">
+              <div>
+                <label class="block text-[10px] font-bold uppercase tracking-wider text-neutral-500 mb-1">Select Employee</label>
+                <select id="inspector-worker-select" class="p-2 bg-neutral-50 border border-neutral-300 rounded-lg text-xs font-bold text-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900">
+                  <!-- Dynamically populated -->
+                </select>
+              </div>
+
+              <div>
+                <label class="block text-[10px] font-bold uppercase tracking-wider text-neutral-500 mb-1">Select Date</label>
+                <input type="date" id="inspector-date-picker" class="p-2 bg-neutral-50 border border-neutral-300 rounded-lg text-xs font-bold text-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900">
+              </div>
+
+              <div class="self-end">
+                <button type="button" onclick="loadInspectorData()" class="px-3.5 py-2 bg-neutral-900 hover:bg-neutral-800 text-white rounded-lg text-xs font-bold shadow-xs btn-tactile">
+                  Inspect
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 5 LIFETIME / OVERALL KPI CARDS -->
+          <div>
+            <div class="text-[11px] font-bold uppercase tracking-wider text-neutral-400 mb-2">Lifetime Performance Averages (All-Time Record)</div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+              <!-- KPI 1: Overall Speed -->
+              <div class="p-3 bg-neutral-50 rounded-xl border border-neutral-200">
+                <div class="text-[10px] font-bold uppercase tracking-wider text-neutral-500">Overall Avg Speed</div>
+                <div class="text-xl font-bold text-blue-700 mt-0.5" id="insp-kpi-speed">-- pcs/hr</div>
+                <div class="text-[10px] text-neutral-400 mt-0.5">Net active speed</div>
+              </div>
+
+              <!-- KPI 2: Total Pieces -->
+              <div class="p-3 bg-neutral-50 rounded-xl border border-neutral-200">
+                <div class="text-[10px] font-bold uppercase tracking-wider text-neutral-500">Total Pieces Stitched</div>
+                <div class="text-xl font-bold text-neutral-900 mt-0.5" id="insp-kpi-pieces">--</div>
+                <div class="text-[10px] text-neutral-400 mt-0.5"><span id="insp-kpi-jobs">--</span> jobs completed</div>
+              </div>
+
+              <!-- KPI 3: Quality / Alteration Rate -->
+              <div class="p-3 bg-neutral-50 rounded-xl border border-neutral-200">
+                <div class="text-[10px] font-bold uppercase tracking-wider text-neutral-500">Defect Rate</div>
+                <div class="text-xl font-bold text-emerald-700 mt-0.5" id="insp-kpi-defect">--%</div>
+                <div class="text-[10px] text-neutral-400 mt-0.5"><span id="insp-kpi-altered-pcs">--</span> altered pcs</div>
+              </div>
+
+              <!-- KPI 4: Total Earnings -->
+              <div class="p-3 bg-neutral-50 rounded-xl border border-neutral-200">
+                <div class="text-[10px] font-bold uppercase tracking-wider text-neutral-500">Total Net Earnings</div>
+                <div class="text-xl font-bold text-emerald-700 mt-0.5" id="insp-kpi-earnings">₹--</div>
+                <div class="text-[10px] text-neutral-400 mt-0.5">Piece-rate pay</div>
+              </div>
+
+              <!-- KPI 5: Attendance Record -->
+              <div class="p-3 bg-neutral-50 rounded-xl border border-neutral-200">
+                <div class="text-[10px] font-bold uppercase tracking-wider text-neutral-500">Avg Completion Days</div>
+                <div class="text-xl font-bold text-neutral-900 mt-0.5" id="insp-kpi-avg-days">-- Days</div>
+                <div class="text-[10px] text-neutral-400 mt-0.5">Average days per lot</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- DATE-WISE WORK LOG & COMPLETION DAYS TRACKER -->
+          <div class="border-t border-neutral-100 pt-4 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <span class="text-xs font-bold text-neutral-900">Work Output & Turnaround Days for <span id="insp-display-date" class="text-blue-700">Today</span></span>
+                <span class="text-[11px] text-neutral-400 block sm:inline sm:ml-2">(Track completion days and daily piece output)</span>
+              </div>
+              <!-- Daily Summary Stats Ribbon -->
+              <div class="flex items-center gap-3 text-xs bg-neutral-50 px-3 py-1.5 rounded-lg border border-neutral-200">
+                <div>Pieces Done: <span id="insp-day-pieces" class="font-bold text-neutral-900">0 pcs</span></div>
+                <div class="text-neutral-300">|</div>
+                <div>Avg Days / Lot: <span id="insp-day-avg-days" class="font-bold text-emerald-700">0 Days</span></div>
+                <div class="text-neutral-300">|</div>
+                <div>Day Earnings: <span id="insp-day-earnings" class="font-bold text-blue-700">₹0</span></div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <!-- Left Column: Lots Assigned & Total Days Taken to Complete -->
+              <div class="bg-neutral-50/70 p-4 rounded-xl border border-neutral-200 space-y-3">
+                <div class="flex items-center justify-between">
+                  <h4 class="text-xs font-bold text-neutral-800 flex items-center gap-1.5">
+                    <span data-i18n="insp_lots_days_title">Lots & Total Days Taken</span>
+                  </h4>
+                  <span id="insp-lots-badge" class="text-[10px] font-bold bg-emerald-100 text-emerald-900 px-2 py-0.5 rounded-full">0 Lots</span>
+                </div>
+                <div id="insp-lots-timeline" class="space-y-2 text-xs">
+                  <div class="text-neutral-400 text-center py-4">No lot assignments found for this worker</div>
+                </div>
+              </div>
+
+              <!-- Right Column: Day-by-Day Work Breakdown (Each Day's Pieces) -->
+              <div class="bg-neutral-50/70 p-4 rounded-xl border border-neutral-200 space-y-3">
+                <div class="flex items-center justify-between">
+                  <h4 class="text-xs font-bold text-neutral-800 flex items-center gap-1.5">
+                    <span data-i18n="insp_daily_work_title">Day-by-Day Work Output</span>
+                  </h4>
+                  <span id="insp-daily-badge" class="text-[10px] font-bold bg-blue-100 text-blue-900 px-2 py-0.5 rounded-full">Daily Breakdown</span>
+                </div>
+                <div id="insp-daily-timeline" class="space-y-2 text-xs">
+                  <div class="text-neutral-400 text-center py-4">No daily piece records for this date</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-xl border border-neutral-200 overflow-hidden shadow-2xs">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-neutral-50 border-b border-neutral-200 text-neutral-500">
+                <tr>
+                  <th class="py-2.5 px-4 font-semibold" data-i18n="worker_code">Worker Code</th>
+                  <th class="py-2.5 px-4 font-semibold" data-i18n="worker_name">Karigar Name</th>
+                  <th class="py-2.5 px-4 font-semibold" data-i18n="worker_role">Role / Department</th>
+                  <th class="py-2.5 px-4 font-semibold" data-i18n="rate_per_piece">Rate / Piece</th>
+                  <th class="py-2.5 px-4 font-semibold" data-i18n="pieces_completed_col">Pieces Done</th>
+                  <th class="py-2.5 px-4 font-semibold text-emerald-800" data-i18n="total_salary_earned">Total Salary Earned</th>
+                  <th class="py-2.5 px-4 font-semibold" data-i18n="paid_so_far">Paid So Far</th>
+                  <th class="py-2.5 px-4 font-semibold text-amber-800" data-i18n="pending_salary">Pending Due</th>
+                  <th class="py-2.5 px-4 font-semibold text-right" data-i18n="actions">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="workers-tbody" class="divide-y divide-neutral-100">
+                <tr><td colspan="9" class="py-6 text-center text-neutral-400">Loading workers...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+
+
+      <!-- 7. JOBBERS & MACHINES -->
+      <section id="section-jobbers" class="content-section hidden space-y-6">
+        
+        <!-- Header & Business Overview -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-5 rounded-2xl border border-neutral-200 shadow-xs">
+          <div>
+            <h2 class="text-base sm:text-lg font-black text-neutral-900 flex items-center gap-2" data-i18n="jobbers_machines">
+              <span data-i18n="jobbers_management_title">Jobbers Management & Karigar Velocity Audit</span>
+            </h2>
+            <p class="text-xs text-neutral-500 mt-0.5" data-i18n="jobbers_management_sub">
+              Complete visibility into jobber piece rates, karigar speed (Pcs/Hr), and earnings
+            </p>
+          </div>
+          <span class="text-xs font-bold bg-blue-50 text-blue-800 border border-blue-200 px-3 py-1.5 rounded-xl self-start sm:self-auto">
+            Owner Command View
+          </span>
+        </div>
+
+        <!-- 4 Key Jobber Financial & Operations Metric Cards -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
+          <div class="bg-white p-4 rounded-xl border border-neutral-200 shadow-2xs">
+            <div class="text-[11px] font-bold text-neutral-400 uppercase tracking-wider" data-i18n="total_jobbers_label">Total Jobbers</div>
+            <div class="text-2xl font-black text-neutral-900 mt-1" id="jobber-summary-count">0</div>
+            <div class="text-[10px] text-neutral-400 mt-0.5">Active floor contractors</div>
+          </div>
+
+          <div class="bg-white p-4 rounded-xl border border-neutral-200 shadow-2xs">
+            <div class="text-[11px] font-bold text-neutral-400 uppercase tracking-wider" data-i18n="workshop_machines_label">Workshop Machines</div>
+            <div class="text-2xl font-black text-blue-800 mt-1" id="jobber-summary-machines">0</div>
+            <div class="text-[10px] text-neutral-400 mt-0.5">Workshop stitching units</div>
+          </div>
+
+          <div class="bg-white p-4 rounded-xl border border-neutral-200 shadow-2xs">
+            <div class="text-[11px] font-bold text-neutral-400 uppercase tracking-wider" data-i18n="jobber_karigars_label">Jobber Karigars</div>
+            <div class="text-2xl font-black text-emerald-700 mt-1" id="jobber-summary-karigars">0</div>
+            <div class="text-[10px] text-neutral-400 mt-0.5">Under jobber management</div>
+          </div>
+
+          <div class="bg-white p-4 rounded-xl border border-neutral-200 shadow-2xs">
+            <div class="text-[11px] font-bold text-neutral-400 uppercase tracking-wider" data-i18n="avg_jobber_margin_label">Avg Jobber Margin</div>
+            <div class="text-2xl font-black text-amber-700 mt-1" id="jobber-summary-margin">₹-- /pc</div>
+            <div class="text-[10px] text-neutral-400 mt-0.5">Factory rate - Karigar rate</div>
+          </div>
+        </div>
+
+        <!-- JOBBERS DETAILED CARDS & PROFIT MARGIN INSPECTOR -->
+        <div class="bg-white rounded-2xl border border-neutral-200 shadow-2xs p-5 space-y-4">
+          <div class="flex items-center justify-between border-b border-neutral-100 pb-3">
+            <div>
+              <h3 class="text-sm font-black text-neutral-900 uppercase tracking-wide flex items-center gap-2">
+                <span data-i18n="jobber_rates_title">Jobbers Master, Rates & Net Margin Breakdown</span>
+              </h3>
+              <p class="text-xs text-neutral-500 mt-0.5" data-i18n="jobber_rates_sub">Factory piece rate vs rate paid to karigar = Jobber profit</p>
+            </div>
+          </div>
+
+          <div id="jobbers-detailed-cards" class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <!-- Dynamically populated jobber cards -->
+          </div>
+        </div>
+
+        <!-- DEEP KARIGAR SPEED & EARNINGS BREAKDOWN UNDER JOBBERS -->
+        <div class="bg-white rounded-2xl border border-neutral-200 shadow-2xs p-5 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-neutral-100 pb-3">
+            <div>
+              <h3 class="text-sm font-black text-neutral-900 uppercase tracking-wide flex items-center gap-2">
+                <span data-i18n="karigar_speed_title">Karigar Speed & Earnings Audit</span>
+              </h3>
+              <p class="text-xs text-neutral-500 mt-0.5" data-i18n="karigar_speed_sub">
+                Average speed (Pieces/Hour), pieces completed, rate paid by jobber, and total earnings
+              </p>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <label class="text-xs font-bold text-neutral-600 whitespace-nowrap">Filter Jobber:</label>
+              <select id="filter-jobber-karigar-select" class="text-xs font-bold p-2 bg-neutral-50 border border-neutral-300 rounded-lg text-neutral-900" onchange="filterJobberKarigarsTable()">
+                <option value="ALL" data-i18n="all_jobbers_opt">All Jobbers</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-neutral-50 border-b border-neutral-200 text-neutral-500 font-semibold">
+                <tr>
+                  <th class="py-2.5 px-3">Worker Code</th>
+                  <th class="py-2.5 px-3" data-i18n="worker_name_col">Karigar Name</th>
+                  <th class="py-2.5 px-3" data-i18n="jobber_col">Jobber / Contractor</th>
+                  <th class="py-2.5 px-3" data-i18n="machine_col">Machine</th>
+                  <th class="py-2.5 px-3 text-emerald-800 font-bold" data-i18n="jobber_rate_col">Jobber Rate (₹/pc)</th>
+                  <th class="py-2.5 px-3" data-i18n="pieces_completed_col">Pieces Done</th>
+                  <th class="py-2.5 px-3 text-blue-800 font-black" data-i18n="speed_col">Speed (Pieces / Hr)</th>
+                  <th class="py-2.5 px-3 text-emerald-700 font-black" data-i18n="today_earnings_col">Total Earnings</th>
+                </tr>
+              </thead>
+              <tbody id="jobber-karigars-deep-tbody" class="divide-y divide-neutral-100 font-medium">
+                <tr><td colspan="8" class="py-6 text-center text-neutral-400">Loading karigar speed data...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- ACTIVE LOTS IN JOBBER WORKSHOPS -->
+        <div class="bg-white rounded-2xl border border-neutral-200 shadow-2xs p-5 space-y-4">
+          <div class="flex items-center justify-between border-b border-neutral-100 pb-3">
+            <div>
+              <h3 class="text-sm font-black text-neutral-900 uppercase tracking-wide flex items-center gap-2">
+                <span data-i18n="active_lots_jobber_title">Active Lots in Jobber Workshops</span>
+              </h3>
+              <p class="text-xs text-neutral-500 mt-0.5" data-i18n="active_lots_jobber_sub">Which jobber holds which lot and work allocation among karigars</p>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-neutral-50 border-b border-neutral-200 text-neutral-500 font-semibold">
+                <tr>
+                  <th class="py-2.5 px-3">Lot #</th>
+                  <th class="py-2.5 px-3">Design</th>
+                  <th class="py-2.5 px-3" data-i18n="total_cut_pieces_col">Total Cut Pieces</th>
+                  <th class="py-2.5 px-3" data-i18n="assigned_pieces_col">Pieces Assigned to Jobber</th>
+                  <th class="py-2.5 px-3" data-i18n="ready_pieces_col">Ready Pieces</th>
+                  <th class="py-2.5 px-3" data-i18n="progress_col">Progress</th>
+                </tr>
+              </thead>
+              <tbody id="jobber-lots-active-tbody" class="divide-y divide-neutral-100 font-medium">
+                <tr><td colspan="6" class="py-6 text-center text-neutral-400">Loading active jobber lots...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- WORKSHOP MACHINES GRID -->
+        <div class="bg-white p-5 rounded-2xl border border-neutral-200 shadow-2xs space-y-3">
+          <div class="flex items-center justify-between border-b border-neutral-100 pb-3">
+            <h3 class="text-sm font-black text-neutral-900 uppercase tracking-wide flex items-center gap-2">
+              <span data-i18n="workshop_machines_title">Workshop Sewing Machines (M-01 to M-20)</span>
+            </h3>
+            <span class="text-xs text-neutral-400">Total Factory Capacity</span>
+          </div>
+          <div id="machines-grid" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-2.5 text-xs">
+            <!-- Dynamically populated -->
+          </div>
+        </div>
+
+      </section>
+
+      <!-- 8. COSTING & PAYMENTS -->
+      <section id="section-costing" class="content-section hidden space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-xl border border-neutral-200">
+          <div>
+            <h2 class="text-base font-bold text-neutral-900" data-i18n="costing_payments">Costing & Worker/Jobber Payments</h2>
+            <p class="text-xs text-neutral-500">Lot cost sheet summaries and running payment ledger</p>
+          </div>
+          <button id="open-record-payment-modal-btn" class="px-3.5 py-1.5 bg-neutral-900 text-white text-xs font-semibold rounded-lg hover:bg-neutral-800 btn-tactile">
+            + Record Payment (Khata)
+          </button>
+        </div>
+
+        <!-- Lot Cost Sheets Table -->
+        <div class="bg-white rounded-xl border border-neutral-200 shadow-2xs overflow-hidden">
+          <div class="p-3 border-b border-neutral-100 font-semibold text-xs text-neutral-800">Lot Cost Sheets Summary</div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-neutral-50 border-b border-neutral-200 text-neutral-500">
+                <tr>
+                  <th class="py-2.5 px-4 font-semibold">Lot #</th>
+                  <th class="py-2.5 px-4 font-semibold">Cut Pcs</th>
+                  <th class="py-2.5 px-4 font-semibold">Fabric</th>
+                  <th class="py-2.5 px-4 font-semibold">Cutting</th>
+                  <th class="py-2.5 px-4 font-semibold">Stitching</th>
+                  <th class="py-2.5 px-4 font-semibold">Wash/Gaaj/Press</th>
+                  <th class="py-2.5 px-4 font-semibold">Total Cost</th>
+                  <th class="py-2.5 px-4 font-semibold font-bold text-neutral-900">Cost / Piece</th>
+                </tr>
+              </thead>
+              <tbody id="cost-sheets-tbody" class="divide-y divide-neutral-100">
+                <tr><td colspan="8" class="py-6 text-center text-neutral-400">Loading cost sheets...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Payments Ledger Table -->
+        <div class="bg-white rounded-xl border border-neutral-200 shadow-2xs overflow-hidden">
+          <div class="p-3 border-b border-neutral-100 font-semibold text-xs text-neutral-800">Recent Payment Records</div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-neutral-50 border-b border-neutral-200 text-neutral-500">
+                <tr>
+                  <th class="py-2.5 px-4 font-semibold">Date</th>
+                  <th class="py-2.5 px-4 font-semibold">Payee</th>
+                  <th class="py-2.5 px-4 font-semibold">Type</th>
+                  <th class="py-2.5 px-4 font-semibold">Amount Paid</th>
+                  <th class="py-2.5 px-4 font-semibold">Mode</th>
+                  <th class="py-2.5 px-4 font-semibold">Notes</th>
+                </tr>
+              </thead>
+              <tbody id="payments-tbody" class="divide-y divide-neutral-100">
+                <tr><td colspan="6" class="py-6 text-center text-neutral-400">Loading payment history...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+
+
+      <!-- 9. GODOWN & INVENTORY -->
+      <section id="section-godown" class="content-section hidden space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-xl border border-neutral-200">
+          <div>
+            <h2 class="text-base font-bold text-neutral-900" data-i18n="godown">Finished Goods Godown & Stock</h2>
+            <p class="text-xs text-neutral-500">Track available finished shirts by design and packed master boxes</p>
+          </div>
+          <button id="open-stock-inward-modal-btn" class="px-3.5 py-1.5 bg-neutral-900 text-white text-xs font-semibold rounded-lg hover:bg-neutral-800 btn-tactile">
+            + Inward Finished Goods
+          </button>
+        </div>
+
+        <div class="bg-white rounded-xl border border-neutral-200 overflow-hidden shadow-2xs">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-neutral-50 border-b border-neutral-200 text-neutral-500">
+                <tr>
+                  <th class="py-2.5 px-4 font-semibold">Design #</th>
+                  <th class="py-2.5 px-4 font-semibold">Product Name</th>
+                  <th class="py-2.5 px-4 font-semibold">Fabric</th>
+                  <th class="py-2.5 px-4 font-semibold">From Lot #</th>
+                  <th class="py-2.5 px-4 font-semibold">Available Pieces</th>
+                  <th class="py-2.5 px-4 font-semibold">Packed Boxes</th>
+                  <th class="py-2.5 px-4 font-semibold">Last Updated</th>
+                </tr>
+              </thead>
+              <tbody id="stock-tbody" class="divide-y divide-neutral-100">
+                <tr><td colspan="7" class="py-6 text-center text-neutral-400">Loading stock inventory...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+
+
+      <!-- 10. REPORTS & ANALYTICS (EXECUTIVE OVERHAUL) -->
+      <section id="section-reports" class="content-section hidden space-y-6">
+        <!-- Section Header with Time Filter Controls -->
+        <div class="bg-white p-5 rounded-xl border border-neutral-200 shadow-2xs space-y-4">
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div>
+              <div class="flex items-center gap-2">
+                <h2 class="text-base font-bold text-neutral-900" data-i18n="reports">Factory Analytics & Management Reports</h2>
+              </div>
+              <p class="text-xs text-neutral-500 mt-0.5">Real-time production metrics, operator speeds, delivery pipeline, and cost analytics</p>
+            </div>
+
+            <!-- Time Period Quick Selector Pills -->
+            <div class="flex flex-wrap items-center gap-1.5 bg-neutral-100 p-1 rounded-xl text-xs font-semibold" id="analytics-period-pills">
+              <button type="button" onclick="setAnalyticsPeriod('today')" class="period-btn px-3 py-1.5 rounded-lg text-neutral-600 hover:text-neutral-900" data-period="today">Today</button>
+              <button type="button" onclick="setAnalyticsPeriod('this_week')" class="period-btn px-3 py-1.5 rounded-lg text-neutral-600 hover:text-neutral-900" data-period="this_week">This Week</button>
+              <button type="button" onclick="setAnalyticsPeriod('this_month')" class="period-btn px-3 py-1.5 rounded-lg bg-white text-neutral-900 shadow-xs font-bold" data-period="this_month">This Month</button>
+              <button type="button" onclick="setAnalyticsPeriod('last_month')" class="period-btn px-3 py-1.5 rounded-lg text-neutral-600 hover:text-neutral-900" data-period="last_month">Last Month</button>
+              <button type="button" onclick="setAnalyticsPeriod('this_year')" class="period-btn px-3 py-1.5 rounded-lg text-neutral-600 hover:text-neutral-900" data-period="this_year">FY 2026</button>
+              <button type="button" onclick="setAnalyticsPeriod('all')" class="period-btn px-3 py-1.5 rounded-lg text-neutral-600 hover:text-neutral-900" data-period="all">All Time</button>
+            </div>
+          </div>
+
+          <!-- Custom Date Range Bar -->
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-neutral-100 text-xs">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="font-bold text-neutral-500 uppercase tracking-wider text-[10px]">Custom Date Range:</span>
+              <div class="flex items-center gap-1">
+                <span class="text-neutral-400">From</span>
+                <input type="date" id="analytics-start-date" class="bg-neutral-50 border border-neutral-300 rounded-lg px-2.5 py-1 text-xs font-semibold text-neutral-800">
+              </div>
+              <div class="flex items-center gap-1">
+                <span class="text-neutral-400">To</span>
+                <input type="date" id="analytics-end-date" class="bg-neutral-50 border border-neutral-300 rounded-lg px-2.5 py-1 text-xs font-semibold text-neutral-800">
+              </div>
+              <button type="button" onclick="applyCustomAnalyticsDate()" class="px-3.5 py-1.5 bg-neutral-900 text-white font-bold rounded-lg hover:bg-neutral-800 btn-tactile">
+                Apply Filter
+              </button>
+            </div>
+
+            <!-- Active Period Indicator Badge -->
+            <div class="text-xs font-medium text-neutral-500">
+              Active Scope: <span id="analytics-scope-label" class="font-bold text-neutral-900">This Month</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Executive KPI Ribbon (Dynamic for Selected Period) -->
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          <!-- KPI 1: Production Output -->
+          <div class="p-3.5 bg-white rounded-xl border border-neutral-200 shadow-2xs">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-neutral-500">Production Output</div>
+            <div class="text-2xl font-black text-neutral-900 mt-1" id="kpi-prod-pieces">--</div>
+            <div class="text-[10px] text-neutral-400 mt-0.5">Pieces stitched</div>
+          </div>
+
+          <!-- KPI 2: Factory Speed -->
+          <div class="p-3.5 bg-white rounded-xl border border-neutral-200 shadow-2xs">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-neutral-500">Average Speed</div>
+            <div class="text-2xl font-black text-blue-700 mt-1" id="kpi-avg-speed">-- pcs/hr</div>
+            <div class="text-[10px] text-neutral-400 mt-0.5">Across active lines</div>
+          </div>
+
+          <!-- KPI 3: Active Karigars -->
+          <div class="p-3.5 bg-white rounded-xl border border-neutral-200 shadow-2xs">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-neutral-500">Active Operators</div>
+            <div class="text-2xl font-black text-neutral-900 mt-1" id="kpi-active-karigars">--</div>
+            <div class="text-[10px] text-neutral-400 mt-0.5">Contributing karigars</div>
+          </div>
+
+          <!-- KPI 4: Total Wages Earned -->
+          <div class="p-3.5 bg-white rounded-xl border border-neutral-200 shadow-2xs">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-neutral-500">Labour Wages</div>
+            <div class="text-2xl font-black text-emerald-700 mt-1" id="kpi-wages-earned">₹--</div>
+            <div class="text-[10px] text-neutral-400 mt-0.5">Piece-rate earnings</div>
+          </div>
+
+          <!-- KPI 5: Defect Rate -->
+          <div class="p-3.5 bg-white rounded-xl border border-neutral-200 shadow-2xs">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-neutral-500">Defect Rate</div>
+            <div class="text-2xl font-black text-amber-700 mt-1" id="kpi-defect-rate">--%</div>
+            <div class="text-[10px] text-neutral-400 mt-0.5"><span id="kpi-altered-pieces">--</span> altered pcs</div>
+          </div>
+
+          <!-- KPI 6: Finished Godown Stock -->
+          <div class="p-3.5 bg-white rounded-xl border border-neutral-200 shadow-2xs">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-neutral-500">Finished Stock</div>
+            <div class="text-2xl font-black text-emerald-700 mt-1" id="kpi-finished-stock">--</div>
+            <div class="text-[10px] text-neutral-400 mt-0.5">Shirts ready in Godown</div>
+          </div>
+        </div>
+
+        <!-- 4 Large Executive Charts Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <!-- Chart 1: Daily Production Output Trend -->
+          <div class="bg-white p-5 rounded-xl border border-neutral-200 shadow-2xs">
+            <div class="flex items-center justify-between mb-1">
+              <h3 class="text-sm font-bold text-neutral-900">Daily Production Output Trend</h3>
+              <span class="text-[10px] uppercase font-bold text-neutral-400 px-2 py-0.5 bg-neutral-100 rounded">Output Curve</span>
+            </div>
+            <p class="text-[11px] text-neutral-400 mb-3">Daily shirts stitched across factory lines in selected timeframe</p>
+            <div class="h-72 relative">
+              <canvas id="chart-daily-trend"></canvas>
+            </div>
+          </div>
+
+          <!-- Chart 2: Karigar Production Speed Leaderboard -->
+          <div class="bg-white p-5 rounded-xl border border-neutral-200 shadow-2xs">
+            <div class="flex items-center justify-between mb-1">
+              <h3 class="text-sm font-bold text-neutral-900">Karigar Speed Leaderboard (Pcs / Hour)</h3>
+              <span class="text-[10px] uppercase font-bold text-neutral-400 px-2 py-0.5 bg-neutral-100 rounded">Efficiency</span>
+            </div>
+            <p class="text-[11px] text-neutral-400 mb-3">Real-time piece output per active hour ranked by performance</p>
+            <div class="h-72 relative">
+              <canvas id="chart-karigar-speed"></canvas>
+            </div>
+          </div>
+
+          <!-- Chart 3: Defect & Alteration Analysis -->
+          <div class="bg-white p-5 rounded-xl border border-neutral-200 shadow-2xs">
+            <div class="flex items-center justify-between mb-1">
+              <h3 class="text-sm font-bold text-neutral-900">Defects & Alteration Analysis</h3>
+              <span class="text-[10px] uppercase font-bold text-amber-700 px-2 py-0.5 bg-amber-100 rounded">Quality Audit</span>
+            </div>
+            <p class="text-[11px] text-neutral-400 mb-3">Defect volume categorized by stitch, sizing, fabric, or finish fault</p>
+            <div class="h-72 relative flex items-center justify-center">
+              <canvas id="chart-defect-analysis"></canvas>
+            </div>
+          </div>
+
+          <!-- Chart 4: Department Piece Volumes & Bottlenecks -->
+          <div class="bg-white p-5 rounded-xl border border-neutral-200 shadow-2xs">
+            <div class="flex items-center justify-between mb-1">
+              <h3 class="text-sm font-bold text-neutral-900">Live Department Piece Volume Distribution</h3>
+              <span class="text-[10px] uppercase font-bold text-neutral-400 px-2 py-0.5 bg-neutral-100 rounded">Floor Load</span>
+            </div>
+            <p class="text-[11px] text-neutral-400 mb-3">Piece inventory currently situated at each production checkpoint</p>
+            <div class="h-72 relative">
+              <canvas id="chart-dept-distribution"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- MULTI-REPORT EXPORT CENTER (DOWNLOAD MULTIPLE TAILORED CSVs) -->
+        <div class="bg-white p-5 rounded-xl border border-neutral-200 shadow-2xs space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-neutral-100 pb-3">
+            <div>
+              <div class="flex items-center gap-2">
+                <h3 class="text-sm font-bold text-neutral-900">Factory Export & Excel Reports Center</h3>
+              </div>
+              <p class="text-xs text-neutral-500 mt-0.5">Export specialized factory logs filtered by the selected date range directly to CSV/Excel</p>
+            </div>
+            <span class="text-xs text-neutral-400 font-mono">Format: RFC-4180 CSV / Excel Compatible</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <!-- Report 1: Production Log -->
+            <div class="p-4 bg-neutral-50 rounded-xl border border-neutral-200 flex flex-col justify-between space-y-3">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="font-bold text-xs text-neutral-900">Production Output Log</span>
+                </div>
+                <p class="text-[11px] text-neutral-500 mt-1">Detailed log of every completed stitching job, bundles count, duration, karigar speed, and piece wages.</p>
+              </div>
+              <button type="button" onclick="exportSpecializedCSV('production')" class="w-full py-2 bg-neutral-900 hover:bg-neutral-800 text-white rounded-lg text-xs font-bold btn-tactile flex items-center justify-center gap-1.5 shadow-xs">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                Export Production Log
+              </button>
+            </div>
+
+            <!-- Report 3: Karigar Payroll & Khata -->
+            <div class="p-4 bg-neutral-50 rounded-xl border border-neutral-200 flex flex-col justify-between space-y-3">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="font-bold text-xs text-neutral-900">Karigar Payroll & Khata</span>
+                </div>
+                <p class="text-[11px] text-neutral-500 mt-1">Worker attendance, days present, pieces completed, gross earnings, advance payments, and net payable balance.</p>
+              </div>
+              <button type="button" onclick="exportSpecializedCSV('payroll')" class="w-full py-2 bg-neutral-900 hover:bg-neutral-800 text-white rounded-lg text-xs font-bold btn-tactile flex items-center justify-center gap-1.5 shadow-xs">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                Export Payroll Ledger
+              </button>
+            </div>
+
+            <!-- Report 4: Cost Sheets & Margins -->
+            <div class="p-4 bg-neutral-50 rounded-xl border border-neutral-200 flex flex-col justify-between space-y-3">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="font-bold text-xs text-neutral-900">Lot Cost Sheets & Margins</span>
+                </div>
+                <p class="text-[11px] text-neutral-500 mt-1">Cost breakdown per piece across all lots: fabric, cutting, stitching, wash, gaaj-button, pressing, and packaging.</p>
+              </div>
+              <button type="button" onclick="exportSpecializedCSV('costing')" class="w-full py-2 bg-neutral-900 hover:bg-neutral-800 text-white rounded-lg text-xs font-bold btn-tactile flex items-center justify-center gap-1.5 shadow-xs">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                Export Cost Sheets
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+
+
+      <!-- 11. FACTORY SETUP & MASTERS -->
+      <section id="section-masters" class="content-section hidden space-y-6">
+        <div class="bg-white p-4 rounded-xl border border-neutral-200">
+          <h2 class="text-base font-bold text-neutral-900" data-i18n="settings">Factory Masters & Reusable Lists</h2>
+          <p class="text-xs text-neutral-500">Maintain reusable designs, customers, fabric inward, and rates to avoid repeated typing</p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <!-- Designs Master -->
+          <div class="bg-white p-4 rounded-xl border border-neutral-200 shadow-2xs">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-bold text-neutral-900">Designs Master</h3>
+              <button id="open-new-design-modal-btn" class="text-xs text-neutral-900 font-semibold hover:underline">+ New</button>
+            </div>
+            <div id="masters-designs-list" class="space-y-2 text-xs">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <!-- Fabric Inward Log -->
+          <div class="bg-white p-4 rounded-xl border border-neutral-200 shadow-2xs">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-bold text-neutral-900">Fabric Inward Log</h3>
+              <button id="open-new-fabric-modal-btn" class="text-xs text-neutral-900 font-semibold hover:underline">+ Inward</button>
+            </div>
+            <div id="masters-fabric-list" class="space-y-2 text-xs">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <!-- Customers Master -->
+          <div class="bg-white p-4 rounded-xl border border-neutral-200 shadow-2xs">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-bold text-neutral-900">Customer Buyers</h3>
+              <button id="open-new-customer-modal-btn" class="text-xs text-neutral-900 font-semibold hover:underline">+ New</button>
+            </div>
+            <div id="masters-customers-list" class="space-y-2 text-xs">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+        </div>
+      </section>
+
+
+
+
+
+    <!-- New Lot Modal (Cutting) -->
+    <div id="modal-new-lot" class="hidden fixed inset-0 bg-neutral-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+      <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-5 space-y-4">
+        <div class="flex items-center justify-between border-b pb-2">
+          <h3 class="font-bold text-sm">Create New Lot (Cutting Master)</h3>
+          <button class="modal-close-btn text-neutral-400 hover:text-neutral-600">&times;</button>
+        </div>
+        <form id="form-new-lot" class="space-y-3 text-xs">
+          <div>
+            <label class="block text-neutral-600 mb-1">Lot Number</label>
+            <input type="text" id="lot-number-input" required placeholder="e.g. LOT-2026-105" class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2">
+          </div>
+          <div>
+            <label class="block text-neutral-600 mb-1">Shirt Design Number</label>
+            <select id="lot-design-select" required class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2"></select>
+          </div>
+          <div>
+            <label class="block text-neutral-600 mb-1">Fabric Inward Linkage</label>
+            <select id="lot-fabric-select" class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2"></select>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-neutral-600 mb-1">Total Cut Pieces</label>
+              <input type="number" id="lot-cut-pieces-input" required min="1" placeholder="e.g. 1200" class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2">
+            </div>
+            <div>
+              <label class="block text-neutral-600 mb-1">Meters Consumed</label>
+              <input type="number" id="lot-meters-input" step="0.1" placeholder="e.g. 1200" class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2">
+            </div>
+          </div>
+          <div>
+            <label class="block text-neutral-600 mb-1">Cutting Master</label>
+            <select id="lot-cutter-select" class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2"></select>
+          </div>
+          <div>
+            <label class="block text-neutral-600 mb-1 font-semibold">Special Design Stages:</label>
+            <div class="flex items-center gap-4 bg-neutral-50 p-2.5 border border-neutral-200 rounded-lg">
+              <label class="flex items-center gap-1.5 cursor-pointer text-neutral-800">
+                <input type="checkbox" id="lot-has-screen-print" class="rounded text-neutral-900">
+                <span>Screen Printing (Dept 4)</span>
+              </label>
+              <label class="flex items-center gap-1.5 cursor-pointer text-neutral-800">
+                <input type="checkbox" id="lot-has-embroidery" class="rounded text-neutral-900">
+                <span>Embroidery (Dept 5)</span>
+              </label>
+            </div>
+          </div>
+          <div class="flex justify-end gap-2 pt-2 border-t">
+            <button type="button" class="modal-close-btn px-3 py-1.5 border rounded-lg text-neutral-600 hover:bg-neutral-50">Cancel</button>
+            <button type="submit" class="px-4 py-1.5 bg-neutral-900 text-white rounded-lg font-semibold hover:bg-neutral-800 btn-tactile">Create Lot</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Send Movement Modal -->
+    <div id="modal-send-movement" class="hidden fixed inset-0 bg-neutral-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+      <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-5 space-y-4">
+        <div class="flex items-center justify-between border-b pb-2">
+          <h3 class="font-bold text-sm">Send Lot to Next Department</h3>
+          <button class="modal-close-btn text-neutral-400 hover:text-neutral-600">&times;</button>
+        </div>
+        <form id="form-send-movement" class="space-y-3 text-xs">
+          <div>
+            <label class="block text-neutral-600 mb-1">Select Lot</label>
+            <select id="movement-lot-select" required class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2"></select>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-neutral-600 mb-1">From Department</label>
+              <select id="movement-from-dept-select" required class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2"></select>
+            </div>
+            <div>
+              <label class="block text-neutral-600 mb-1">To Department</label>
+              <select id="movement-to-dept-select" required class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2"></select>
+            </div>
+          </div>
+          <div>
+            <label class="block text-neutral-600 mb-1">Quantity Sent (Pieces)</label>
+            <input type="number" id="movement-sent-qty-input" required min="1" class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2">
+          </div>
+          <div class="flex justify-end gap-2 pt-2 border-t">
+            <button type="button" class="modal-close-btn px-3 py-1.5 border rounded-lg text-neutral-600 hover:bg-neutral-50">Cancel</button>
+            <button type="submit" class="px-4 py-1.5 bg-neutral-900 text-white rounded-lg font-semibold hover:bg-neutral-800 btn-tactile">Dispatch Pieces</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Confirm Movement Modal (Receiving Handover) -->
+    <div id="modal-confirm-movement" class="hidden fixed inset-0 bg-neutral-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+      <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-5 space-y-4">
+        <div class="flex items-center justify-between border-b pb-2">
+          <h3 class="font-bold text-sm">Count & Confirm Received Pieces</h3>
+          <button class="modal-close-btn text-neutral-400 hover:text-neutral-600">&times;</button>
+        </div>
+        <form id="form-confirm-movement" class="space-y-3 text-xs">
+          <input type="hidden" id="confirm-movement-id">
+          <div class="bg-neutral-50 p-2.5 rounded-lg border border-neutral-200 space-y-1">
+            <div class="flex justify-between">
+              <span class="text-neutral-500">Lot:</span>
+              <span class="font-bold" id="confirm-lot-num">--</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-neutral-500">Sent Quantity:</span>
+              <span class="font-bold text-neutral-900" id="confirm-sent-qty">--</span>
+            </div>
+          </div>
+          <div>
+            <label class="block text-neutral-600 mb-1">Received & Counted Pieces</label>
+            <input type="number" id="confirm-received-qty-input" required min="0" class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2 font-semibold text-sm">
+          </div>
+          <div>
+            <label class="block text-neutral-600 mb-1">If Shortage, provide reason</label>
+            <input type="text" id="confirm-shortage-reason-input" placeholder="e.g. 4 pieces missing during stitching" class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2">
+          </div>
+          <div class="flex justify-end gap-2 pt-2 border-t">
+            <button type="button" class="modal-close-btn px-3 py-1.5 border rounded-lg text-neutral-600 hover:bg-neutral-50">Cancel</button>
+            <button type="submit" class="px-4 py-1.5 bg-emerald-600 text-white rounded-lg font-semibold hover:bg-emerald-700 btn-tactile">Confirm Handover</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Record Payment Modal -->
+    <div id="modal-record-payment" class="hidden fixed inset-0 bg-neutral-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+      <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-5 space-y-4">
+        <div class="flex items-center justify-between border-b pb-2">
+          <h3 class="font-bold text-sm">Record Payment (Khata)</h3>
+          <button class="modal-close-btn text-neutral-400 hover:text-neutral-600">&times;</button>
+        </div>
+        <form id="form-record-payment" class="space-y-3 text-xs">
+          <div>
+            <label class="block text-neutral-600 mb-1">Payee Type</label>
+            <select id="payee-type-select" class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2">
+              <option value="WORKER">Worker / Karigar</option>
+              <option value="JOBBER">Jobber Contractor</option>
+            </select>
+          </div>
+          <div id="payee-worker-group">
+            <label class="block text-neutral-600 mb-1">Select Karigar</label>
+            <select id="payment-worker-select" class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2"></select>
+          </div>
+          <div id="payee-jobber-group" class="hidden">
+            <label class="block text-neutral-600 mb-1">Select Jobber</label>
+            <select id="payment-jobber-select" class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2"></select>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-neutral-600 mb-1">Amount Paid (₹)</label>
+              <input type="number" id="payment-amount-input" required min="1" step="0.5" class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2 font-semibold">
+            </div>
+            <div>
+              <label class="block text-neutral-600 mb-1">Payment Mode</label>
+              <select id="payment-mode-select" class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2">
+                <option value="CASH">Cash</option>
+                <option value="UPI">UPI / GPay</option>
+                <option value="BANK_TRANSFER">Bank Transfer</option>
+                <option value="CHEQUE">Cheque</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="block text-neutral-600 mb-1">Payment Date</label>
+            <input type="date" id="payment-date-input" required class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2">
+          </div>
+          <div>
+            <label class="block text-neutral-600 mb-1">Notes / Voucher Reference</label>
+            <input type="text" id="payment-notes-input" placeholder="e.g. Weekly settlement" class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2">
+          </div>
+          <div class="flex justify-end gap-2 pt-2 border-t">
+            <button type="button" class="modal-close-btn px-3 py-1.5 border rounded-lg text-neutral-600 hover:bg-neutral-50">Cancel</button>
+            <button type="submit" class="px-4 py-1.5 bg-neutral-900 text-white rounded-lg font-semibold hover:bg-neutral-800 btn-tactile">Save Payment</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Stock Inward Modal -->
+    <div id="modal-stock-inward" class="hidden fixed inset-0 bg-neutral-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+      <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-5 space-y-4">
+        <div class="flex items-center justify-between border-b pb-2">
+          <h3 class="font-bold text-sm">Inward Finished Goods to Godown</h3>
+          <button class="modal-close-btn text-neutral-400 hover:text-neutral-600">&times;</button>
+        </div>
+        <form id="form-stock-inward" class="space-y-3 text-xs">
+          <div>
+            <label class="block text-neutral-600 mb-1">Shirt Design</label>
+            <select id="stock-design-select" required class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2"></select>
+          </div>
+          <div>
+            <label class="block text-neutral-600 mb-1">Completed Production Lot</label>
+            <select id="stock-lot-select" required class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2"></select>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-neutral-600 mb-1">Finished Pieces</label>
+              <input type="number" id="stock-pieces-input" required min="1" class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2">
+            </div>
+            <div>
+              <label class="block text-neutral-600 mb-1">Packed Boxes</label>
+              <input type="number" id="stock-boxes-input" value="1" min="1" class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2">
+            </div>
+          </div>
+          <div class="flex justify-end gap-2 pt-2 border-t">
+            <button type="button" class="modal-close-btn px-3 py-1.5 border rounded-lg text-neutral-600 hover:bg-neutral-50">Cancel</button>
+            <button type="submit" class="px-4 py-1.5 bg-emerald-600 text-white rounded-lg font-semibold hover:bg-emerald-700 btn-tactile">Inward to Stock</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Lot Details / Cost Sheet Inspector Modal -->
+    <div id="modal-lot-details" class="hidden fixed inset-0 bg-neutral-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+      <div class="bg-white rounded-xl shadow-2xl max-w-2xl w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+        <div class="flex items-center justify-between border-b pb-2">
+          <div>
+            <h3 class="font-bold text-base" id="lot-modal-title">Lot Details</h3>
+            <span class="text-xs text-neutral-400" id="lot-modal-subtitle">Manufacturing trace</span>
+          </div>
+          <button class="modal-close-btn text-neutral-400 hover:text-neutral-600 text-lg">&times;</button>
+        </div>
+        <div id="lot-modal-content" class="space-y-4 text-xs">
+          <!-- Populated dynamically by viewLotDetails(lotId) -->
+        </div>
+        <div class="flex justify-end pt-2 border-t">
+          <button type="button" class="modal-close-btn px-4 py-2 border rounded-lg text-neutral-600 hover:bg-neutral-50 text-xs font-semibold">Close</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 9-STAGE FACTORY PRODUCTION JOURNEY MODAL (CLICKABLE LOT AUDIT) -->
+    <div id="modal-lot-journey" class="hidden fixed inset-0 bg-neutral-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-3 sm:p-5">
+      <div class="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[92vh] flex flex-col overflow-hidden">
+        
+        <!-- Modal Header -->
+        <div class="bg-neutral-900 text-white p-4 sm:p-5 flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <div>
+              <div class="flex items-center gap-2">
+                <h3 class="font-black text-base uppercase text-white" id="journey-lot-number">LOT-402</h3>
+                <span id="journey-lot-badge" class="px-2 py-0.5 rounded text-[10px] font-black bg-blue-600 text-white">500 Pieces</span>
+                <span id="journey-urgent-badge" class="hidden px-2 py-0.5 rounded text-[10px] font-black bg-red-600 text-white animate-pulse">URGENT</span>
+              </div>
+              <p class="text-xs text-neutral-300 mt-0.5" id="journey-lot-subtitle">
+                Design: AX-101 (Pure Cotton) • Dealer: Arvind Mills
+              </p>
+            </div>
+          </div>
+          <button onclick="closeLotJourneyModal()" class="text-neutral-400 hover:text-white text-2xl font-bold p-1">&times;</button>
+        </div>
+
+        <!-- Modal Body (Scrollable) -->
+        <div class="p-4 sm:p-6 overflow-y-auto space-y-5 text-neutral-900 flex-1">
+          
+          <!-- Top Overview Grid: Bundles, Colors, Remnant, Cut Photo, Stitched Photo -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+            <!-- Col 1: Sizing & Bundles -->
+            <div class="bg-amber-50/80 p-3.5 rounded-xl border border-amber-200 space-y-1.5">
+              <div class="text-[11px] font-bold text-amber-900 uppercase" data-i18n="bundle_calc_label">Bundle Size & Count:</div>
+              <div class="text-base font-black text-neutral-900" id="journey-bundle-display">
+                25 bundles (20 shirts/bundle)
+              </div>
+              <div class="text-xs text-amber-800">
+                Remnant Fabric: <strong id="journey-remnant-meters">35.5 m</strong> left in factory godown
+              </div>
+            </div>
+
+            <!-- Col 2: Color Breakdown -->
+            <div class="bg-blue-50/80 p-3.5 rounded-xl border border-blue-200 space-y-1.5">
+              <div class="text-[11px] font-bold text-blue-900 uppercase" data-i18n="color_details_label">Color Breakdown (Colors):</div>
+              <div id="journey-colors-container" class="flex flex-wrap gap-1.5">
+                <!-- Color chips -->
+              </div>
+            </div>
+
+            <!-- Col 3: Cut Lot Pieces Photo (Cutting Master) -->
+            <div class="bg-neutral-50 p-3 rounded-xl border border-neutral-200 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <div id="journey-cut-photo-container" class="w-12 h-12 shrink-0 rounded-lg bg-neutral-200 flex items-center justify-center overflow-hidden border border-neutral-300">
+                </div>
+                <div class="text-xs min-w-0">
+                  <span class="font-bold text-neutral-900 block truncate" data-i18n="cut_lot_photo_title">1. Cut Pieces</span>
+                  <span class="text-[10px] text-neutral-500 block truncate" id="journey-cut-photo-caption">Cutting Master</span>
+                </div>
+              </div>
+              <label class="cursor-pointer px-2 py-1 bg-neutral-200 hover:bg-neutral-300 text-neutral-800 rounded-lg text-[10px] font-bold flex items-center gap-1 shadow-2xs whitespace-nowrap shrink-0">
+                <input type="file" accept="image/*" capture="environment" class="hidden" id="journey-cut-photo-input" onchange="uploadJourneyCutLotPhoto(event)">
+                <span>Upload</span>
+              </label>
+            </div>
+
+            <!-- Col 4: Stitched Shirt Photo (Jobber) -->
+            <div class="bg-emerald-50/60 p-3 rounded-xl border border-emerald-200 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <div id="journey-photo-container" class="w-12 h-12 shrink-0 rounded-lg bg-neutral-200 flex items-center justify-center overflow-hidden border border-emerald-300">
+                </div>
+                <div class="text-xs min-w-0">
+                  <span class="font-bold text-emerald-950 block truncate" data-i18n="sample_shirt_photo_title">2. Stitched Shirt</span>
+                  <span class="text-[10px] text-emerald-700 font-semibold block truncate" id="journey-photo-caption" data-i18n="uploaded_by_jobber">Jobber</span>
+                </div>
+              </div>
+              <label class="cursor-pointer px-2 py-1 bg-emerald-800 hover:bg-emerald-900 text-white rounded-lg text-[10px] font-bold flex items-center gap-1 shadow-2xs whitespace-nowrap shrink-0">
+                <input type="file" accept="image/*" capture="environment" class="hidden" id="journey-photo-input" onchange="uploadJourneyLotPhoto(event)">
+                <span data-i18n="change_photo_label">Update</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- 9-Stage Visual Factory Timeline -->
+          <div class="space-y-3">
+            <div class="flex items-center justify-between border-b border-neutral-200 pb-2">
+              <h4 class="text-xs font-black uppercase text-neutral-800 tracking-wider flex items-center gap-2">
+                <span data-i18n="factory_journey_title">Factory Production Journey (9-Stage Route Trace)</span>
+              </h4>
+              <span class="text-[11px] text-neutral-500 font-semibold" id="journey-current-stage-tag">Current Stage: Stitching</span>
+            </div>
+
+            <div class="space-y-2.5" id="journey-stages-timeline">
+              <!-- 9 stages populated dynamically -->
+            </div>
+          </div>
+
+          <!-- Workers Involved Ledger (Audit Table) -->
+          <div class="border border-neutral-200 rounded-xl overflow-hidden space-y-0">
+            <div class="bg-neutral-100 px-4 py-2 font-bold text-xs text-neutral-800 border-b border-neutral-200 flex justify-between items-center">
+              <span data-i18n="workers_audit_title">Assigned Karigars & Wages (Workers Audit Ledger)</span>
+              <span class="text-[11px] text-neutral-500" data-i18n="workers_audit_sub">Who worked on this lot and pieces completed</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-neutral-50 text-neutral-600 border-b border-neutral-200 font-semibold">
+                  <tr>
+                    <th class="py-2.5 px-3" data-i18n="worker_name_col">Karigar Name</th>
+                    <th class="py-2.5 px-3" data-i18n="role_col">Role</th>
+                    <th class="py-2.5 px-3" data-i18n="machine_col">Machine #</th>
+                    <th class="py-2.5 px-3">Days Taken</th>
+                    <th class="py-2.5 px-3" data-i18n="pieces_completed_col">Ready Pieces</th>
+                    <th class="py-2.5 px-3 text-right" data-i18n="total_salary_col">Total Salary Earned</th>
+                  </tr>
+                </thead>
+                <tbody id="journey-workers-tbody" class="divide-y divide-neutral-100 font-medium">
+                  <!-- Populated dynamically -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Granular Movement & Event Timeline -->
+          <div class="border border-neutral-200 rounded-xl p-4 space-y-2.5 bg-neutral-50/50">
+            <h5 class="text-xs font-black text-neutral-800 uppercase tracking-wide">
+              Activity Log with Exact Timestamps
+            </h5>
+            <div id="journey-activity-logs" class="space-y-2 text-xs">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Modal Footer -->
+        <div class="bg-neutral-100 px-5 py-3 border-t border-neutral-200 flex justify-between items-center">
+          <div class="text-xs text-neutral-500" id="journey-footer-lot-id">Lot ID: #--</div>
+          <button onclick="closeLotJourneyModal()" class="px-4 py-2 bg-neutral-900 text-white font-bold text-xs rounded-xl hover:bg-neutral-800 shadow-xs">
+            Close
+          </button>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- COLOR & SHADE BREAKDOWN MODAL -->
+    <div id="modal-color-breakdown" class="hidden fixed inset-0 bg-neutral-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-3 sm:p-5">
+      <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full flex flex-col overflow-hidden animate-in fade-in zoom-in duration-150">
+        <!-- Modal Header -->
+        <div class="bg-neutral-900 text-white p-4 sm:p-5 flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <div>
+              <div class="flex items-center gap-2">
+                <h3 class="font-black text-base uppercase text-white" id="color-breakdown-lot-num">LOT-402</h3>
+                <span id="color-breakdown-total-badge" class="px-2 py-0.5 rounded text-[10px] font-black bg-purple-700 text-white border border-purple-500">Color Breakdown</span>
+              </div>
+              <p class="text-xs text-neutral-300 mt-0.5" id="color-breakdown-design">
+                Design: AX-101 • 500 Pieces Total
+              </p>
+            </div>
+          </div>
+          <button onclick="closeColorBreakdownModal()" class="text-neutral-400 hover:text-white text-2xl font-bold p-1">&times;</button>
+        </div>
+
+        <!-- Modal Body -->
+        <div class="p-4 sm:p-5 space-y-4 text-xs text-neutral-800">
+          <div class="bg-purple-50/80 p-3.5 rounded-xl border border-purple-200 flex items-center justify-between">
+            <div>
+              <span class="font-black text-purple-950 block text-xs" data-i18n="piece_distribution_label">Piece Distribution Across Colors</span>
+              <span class="text-[11px] text-purple-800" data-i18n="shade_mixing_help">Prevents color and shade mixing during stitching, washing & packing</span>
+            </div>
+            <span id="color-breakdown-count-pill" class="text-xs font-black bg-purple-200 text-purple-900 px-2.5 py-1 rounded-lg">
+              3 Colors
+            </span>
+          </div>
+
+          <div class="overflow-hidden border border-neutral-200 rounded-xl shadow-2xs">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-neutral-50 text-neutral-600 border-b border-neutral-200 font-bold">
+                <tr>
+                  <th class="py-2.5 px-3">Shade / Color</th>
+                  <th class="py-2.5 px-3">Pieces Count</th>
+                  <th class="py-2.5 px-3">Percentage Share</th>
+                </tr>
+              </thead>
+              <tbody id="color-breakdown-tbody" class="divide-y divide-neutral-100 font-medium">
+                <tr><td colspan="3" class="text-center py-6 text-neutral-400">Loading shades...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Modal Footer -->
+        <div class="bg-neutral-100 px-5 py-3 border-t border-neutral-200 flex justify-between items-center">
+          <button id="color-breakdown-open-journey-btn" onclick="openLotJourneyModalFromBreakdown()" class="text-xs font-bold text-neutral-700 hover:text-neutral-900 flex items-center gap-1 cursor-pointer">
+            Inspect Full 9-Stage Lot Journey &rarr;
+          </button>
+          <button onclick="closeColorBreakdownModal()" class="px-4 py-2 bg-neutral-900 text-white font-bold text-xs rounded-xl hover:bg-neutral-800 shadow-xs cursor-pointer">
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- New Worker Modal -->
+    <div id="modal-new-worker" class="hidden fixed inset-0 bg-neutral-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+      <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-5 space-y-4 max-h-[90vh] overflow-y-auto">
+        <div class="flex items-center justify-between border-b pb-2">
+          <h3 class="font-bold text-sm">Add New Worker / Karigar</h3>
+          <button class="modal-close-btn text-neutral-400 hover:text-neutral-600">&times;</button>
+        </div>
+        <form id="form-new-worker" class="space-y-3 text-xs">
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-neutral-600 mb-1">Worker Code</label>
+              <input type="text" id="worker-code-input" required placeholder="e.g. W-101" class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2 font-mono font-bold">
+            </div>
+            <div>
+              <label class="block text-neutral-600 mb-1">Full Name</label>
+              <input type="text" id="worker-name-input" required placeholder="e.g. Dinesh Kumar" class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2 font-medium">
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-neutral-600 mb-1">Department</label>
+              <select id="worker-dept-select" required class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2"></select>
+            </div>
+            <div>
+              <label class="block text-neutral-600 mb-1">Role / Designation</label>
+              <input type="text" id="worker-role-input" required placeholder="e.g. Stitching Karigar" class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2">
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-neutral-600 mb-1">Jobber (Optional)</label>
+              <select id="worker-jobber-select" class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2"></select>
+            </div>
+            <div>
+              <label class="block text-neutral-600 mb-1">Assigned Machine</label>
+              <select id="worker-machine-select" class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2"></select>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-neutral-600 mb-1">Piece Rate (₹ / pc)</label>
+              <input type="number" id="worker-piece-rate-input" step="0.5" value="45.0" class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2 font-semibold">
+            </div>
+            <div>
+              <label class="block text-neutral-600 mb-1">Daily Wage (₹)</label>
+              <input type="number" id="worker-daily-wage-input" step="1.0" value="0.0" class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2">
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-neutral-600 mb-1">Touch Screen PIN (4-digit)</label>
+              <input type="password" maxlength="4" id="worker-pin-input" value="1234" class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2 font-mono text-center tracking-widest font-bold">
+            </div>
+            <div>
+              <label class="block text-neutral-600 mb-1">Phone Number</label>
+              <input type="tel" id="worker-phone-input" placeholder="e.g. 9825012345" class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2">
+            </div>
+          </div>
+          <div>
+            <label class="block text-neutral-600 mb-1">Language Preference</label>
+            <select id="worker-lang-select" class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2">
+              <option value="en">English</option>
+              <option value="hi">Hindi (हिन्दी)</option>
+              <option value="gu" selected>Gujarati (ગુજરાતી)</option>
+            </select>
+          </div>
+          <div class="flex justify-end gap-2 pt-2 border-t">
+            <button type="button" class="modal-close-btn px-3 py-1.5 border rounded-lg text-neutral-600 hover:bg-neutral-50">Cancel</button>
+            <button type="submit" class="px-4 py-1.5 bg-neutral-900 text-white rounded-lg font-semibold hover:bg-neutral-800 btn-tactile">Save Worker</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Edit Worker Modal -->
+    <div id="modal-edit-worker" class="hidden fixed inset-0 bg-neutral-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+      <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-5 space-y-4 max-h-[90vh] overflow-y-auto">
+        <div class="flex items-center justify-between border-b pb-2">
+          <h3 class="font-bold text-sm" data-i18n="edit_worker_title">Edit Worker Profile & Rates</h3>
+          <button type="button" onclick="closeEditWorkerModal()" class="text-neutral-400 hover:text-neutral-600 text-lg font-bold">&times;</button>
+        </div>
+        <form id="form-edit-worker" onsubmit="handleEditWorkerSubmit(event)" class="space-y-3 text-xs">
+          <input type="hidden" id="edit-worker-id">
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-neutral-600 mb-1" data-i18n="worker_code">Worker Code</label>
+              <input type="text" id="edit-worker-code" disabled class="w-full bg-neutral-100 border border-neutral-200 rounded-lg p-2 font-mono font-bold text-neutral-600 cursor-not-allowed">
+            </div>
+            <div>
+              <label class="block text-neutral-600 mb-1" data-i18n="worker_name">Full Name</label>
+              <input type="text" id="edit-worker-name" required placeholder="e.g. Bablu Karigar" class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2 font-medium">
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-neutral-600 mb-1">Department</label>
+              <select id="edit-worker-dept" required class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2"></select>
+            </div>
+            <div>
+              <label class="block text-neutral-600 mb-1">Role / Designation</label>
+              <input type="text" id="edit-worker-role" required placeholder="e.g. Stitching Karigar" class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2 font-medium">
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-neutral-600 mb-1">Jobber (Optional)</label>
+              <select id="edit-worker-jobber" class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2"></select>
+            </div>
+            <div>
+              <label class="block text-neutral-600 mb-1">Assigned Machine</label>
+              <select id="edit-worker-machine" class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2"></select>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2 bg-emerald-50/50 p-2.5 rounded-xl border border-emerald-200">
+            <div>
+              <label class="block text-emerald-950 font-bold mb-1" data-i18n="piece_rate_label">Piece Rate (₹ / pc)</label>
+              <input type="number" id="edit-worker-rate" step="0.5" min="0" required class="w-full bg-white border border-emerald-300 rounded-lg p-2 font-black text-emerald-800 text-sm focus:ring-2 focus:ring-emerald-600">
+            </div>
+            <div>
+              <label class="block text-neutral-700 font-bold mb-1">Daily Wage (₹ / day)</label>
+              <input type="number" id="edit-worker-daily-wage" step="1.0" min="0" class="w-full bg-white border border-neutral-300 rounded-lg p-2 font-bold text-neutral-800 text-sm">
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-neutral-600 mb-1">Phone Number</label>
+              <input type="tel" id="edit-worker-phone" placeholder="e.g. 9825012345" class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2 font-medium">
+            </div>
+            <div>
+              <label class="block text-neutral-600 mb-1">Touch Screen PIN</label>
+              <input type="password" maxlength="4" id="edit-worker-pin" placeholder="Leave blank to keep current" class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2 font-mono text-center tracking-widest font-bold">
+            </div>
+          </div>
+          <div class="flex justify-end gap-2 pt-2 border-t">
+            <button type="button" onclick="closeEditWorkerModal()" class="px-3 py-1.5 border rounded-lg text-neutral-600 hover:bg-neutral-50">Cancel</button>
+            <button type="submit" id="btn-submit-edit-worker" class="px-4 py-1.5 bg-neutral-900 text-white rounded-lg font-bold hover:bg-neutral-800 btn-tactile">Save Changes</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- New Design Modal -->
+    <div id="modal-new-design" class="hidden fixed inset-0 bg-neutral-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+      <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-5 space-y-4">
+        <div class="flex items-center justify-between border-b pb-2">
+          <h3 class="font-bold text-sm">Add New Shirt Design</h3>
+          <button class="modal-close-btn text-neutral-400 hover:text-neutral-600">&times;</button>
+        </div>
+        <form id="form-new-design" class="space-y-3 text-xs">
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-neutral-600 mb-1">Design Code</label>
+              <input type="text" id="design-code-input" required placeholder="e.g. AX-205" class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2 font-mono font-bold">
+            </div>
+            <div>
+              <label class="block text-neutral-600 mb-1">Design / Style Name</label>
+              <input type="text" id="design-name-input" required placeholder="e.g. Royal Oxford Linen" class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2">
+            </div>
+          </div>
+          <div>
+            <label class="block text-neutral-600 mb-1">Fabric Type</label>
+            <input type="text" id="design-fabric-type-input" required placeholder="e.g. 100% Giza Cotton" class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2">
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-neutral-600 mb-1">Collar Style</label>
+              <input type="text" id="design-collar-input" placeholder="e.g. Cutaway Regular" class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2">
+            </div>
+            <div>
+              <label class="block text-neutral-600 mb-1">Sleeve Type</label>
+              <input type="text" id="design-sleeve-input" placeholder="e.g. Full Sleeve" class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2">
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-neutral-600 mb-1">Cutting Rate (₹/pc)</label>
+              <input type="number" id="design-cutting-rate-input" step="0.5" value="6.0" class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2 font-semibold">
+            </div>
+            <div>
+              <label class="block text-neutral-600 mb-1">Stitching Rate (₹/pc)</label>
+              <input type="number" id="design-stitching-rate-input" step="0.5" value="45.0" class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2 font-semibold">
+            </div>
+          </div>
+          <div class="flex justify-end gap-2 pt-2 border-t">
+            <button type="button" class="modal-close-btn px-3 py-1.5 border rounded-lg text-neutral-600 hover:bg-neutral-50">Cancel</button>
+            <button type="submit" class="px-4 py-1.5 bg-neutral-900 text-white rounded-lg font-semibold hover:bg-neutral-800 btn-tactile">Create Design</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- New Fabric Inward Modal -->
+    <div id="modal-new-fabric" class="hidden fixed inset-0 bg-neutral-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+      <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-5 space-y-4">
+        <div class="flex items-center justify-between border-b pb-2">
+          <h3 class="font-bold text-sm">Record Fabric Inward Entry</h3>
+          <button class="modal-close-btn text-neutral-400 hover:text-neutral-600">&times;</button>
+        </div>
+        <form id="form-new-fabric" class="space-y-3 text-xs">
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-neutral-600 mb-1">Inward #</label>
+              <input type="text" id="fabric-inward-num-input" required class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2 font-mono font-bold">
+            </div>
+            <div>
+              <label class="block text-neutral-600 mb-1">Mill / Supplier</label>
+              <input type="text" id="fabric-supplier-input" required placeholder="e.g. Arvind Mills" class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2">
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-neutral-600 mb-1">Fabric Quality</label>
+              <input type="text" id="fabric-quality-input" required placeholder="e.g. Oxford Chambray" class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2">
+            </div>
+            <div>
+              <label class="block text-neutral-600 mb-1">Color / Shade</label>
+              <input type="text" id="fabric-color-input" placeholder="e.g. Sky Blue" class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2">
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <label class="block text-neutral-600 mb-1">Rolls Count</label>
+              <input type="number" id="fabric-rolls-input" value="1" min="1" class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2">
+            </div>
+            <div>
+              <label class="block text-neutral-600 mb-1">Meters</label>
+              <input type="number" id="fabric-meters-input" required step="0.5" placeholder="e.g. 1500" class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2 font-semibold">
+            </div>
+            <div>
+              <label class="block text-neutral-600 mb-1">Rate / Meter (₹)</label>
+              <input type="number" id="fabric-rate-input" step="0.5" placeholder="e.g. 120" class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2">
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-neutral-600 mb-1">Inward Date</label>
+              <input type="date" id="fabric-date-input" required class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2">
+            </div>
+            <div>
+              <label class="block text-neutral-600 mb-1">Challan / Bill #</label>
+              <input type="text" id="fabric-challan-input" placeholder="e.g. CH-9941" class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2 font-mono">
+            </div>
+          </div>
+          <div class="flex justify-end gap-2 pt-2 border-t">
+            <button type="button" class="modal-close-btn px-3 py-1.5 border rounded-lg text-neutral-600 hover:bg-neutral-50">Cancel</button>
+            <button type="submit" class="px-4 py-1.5 bg-neutral-900 text-white rounded-lg font-semibold hover:bg-neutral-800 btn-tactile">Save Inward</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Add / Edit Dealer Profile Modal -->
+    <div id="modal-add-dealer" class="hidden fixed inset-0 bg-neutral-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+      <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-5 space-y-4">
+        <div class="flex items-center justify-between border-b pb-2">
+          <h3 class="font-bold text-sm">Add Fabric Dealer / Mill Profile</h3>
+          <button class="modal-close-btn text-neutral-400 hover:text-neutral-600">&times;</button>
+        </div>
+        <form id="form-add-dealer" class="space-y-3 text-xs">
+          <div>
+            <label class="block text-neutral-600 mb-1">Dealer / Mill Name</label>
+            <input type="text" id="dealer-name-input" required placeholder="e.g. Arvind Mills Ltd." class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2 font-semibold">
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-neutral-600 mb-1">City / Region</label>
+              <input type="text" id="dealer-city-input" placeholder="e.g. Ahmedabad, Surat" class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2">
+            </div>
+            <div>
+              <label class="block text-neutral-600 mb-1">Contact Person</label>
+              <input type="text" id="dealer-contact-input" placeholder="e.g. Rajesh Patel" class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2">
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-neutral-600 mb-1">Phone Number</label>
+              <input type="tel" id="dealer-phone-input" placeholder="e.g. +91 98250 12345" class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2">
+            </div>
+            <div>
+              <label class="block text-neutral-600 mb-1">GST Number</label>
+              <input type="text" id="dealer-gst-input" placeholder="e.g. 24AAACA1234A1Z5" class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2 font-mono">
+            </div>
+          </div>
+          <div>
+            <label class="block text-neutral-600 mb-1">Payment / Credit Terms</label>
+            <select id="dealer-terms-select" class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2">
+              <option value="30 Days Credit">30 Days Credit</option>
+              <option value="45 Days Credit">45 Days Credit</option>
+              <option value="60 Days Credit">60 Days Credit</option>
+              <option value="Against Delivery">Against Delivery (COD)</option>
+              <option value="Advance Payment">Advance Payment</option>
+            </select>
+          </div>
+          <div class="flex justify-end gap-2 pt-2 border-t">
+            <button type="button" class="modal-close-btn px-3 py-1.5 border rounded-lg text-neutral-600 hover:bg-neutral-50">Cancel</button>
+            <button type="submit" class="px-4 py-1.5 bg-neutral-900 text-white rounded-lg font-semibold hover:bg-neutral-800 btn-tactile">Save Dealer</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- New Customer Modal -->
+    <div id="modal-new-customer" class="hidden fixed inset-0 bg-neutral-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+      <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-5 space-y-4">
+        <div class="flex items-center justify-between border-b pb-2">
+          <h3 class="font-bold text-sm">Add Customer / Buyer</h3>
+          <button class="modal-close-btn text-neutral-400 hover:text-neutral-600">&times;</button>
+        </div>
+        <form id="form-new-customer" class="space-y-3 text-xs">
+          <div>
+            <label class="block text-neutral-600 mb-1">Customer / Contact Name</label>
+            <input type="text" id="customer-name-input" required placeholder="e.g. Ramesh Patel" class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2 font-medium">
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-neutral-600 mb-1">Shop / Firm Name</label>
+              <input type="text" id="customer-shop-input" placeholder="e.g. Laxmi Garments" class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2">
+            </div>
+            <div>
+              <label class="block text-neutral-600 mb-1">City / Market</label>
+              <input type="text" id="customer-city-input" required placeholder="e.g. Ahmedabad" class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2">
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-neutral-600 mb-1">Phone Number</label>
+              <input type="tel" id="customer-phone-input" required placeholder="e.g. 9824098765" class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2">
+            </div>
+            <div>
+              <label class="block text-neutral-600 mb-1">GSTIN (Optional)</label>
+              <input type="text" id="customer-gst-input" placeholder="e.g. 24ABCDE1234F1Z5" class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2 font-mono">
+            </div>
+          </div>
+          <div>
+            <label class="block text-neutral-600 mb-1">Delivery Address</label>
+            <input type="text" id="customer-address-input" placeholder="e.g. Shop 42, New Cloth Market" class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-2">
+          </div>
+          <div class="flex justify-end gap-2 pt-2 border-t">
+            <button type="button" class="modal-close-btn px-3 py-1.5 border rounded-lg text-neutral-600 hover:bg-neutral-50">Cancel</button>
+            <button type="submit" class="px-4 py-1.5 bg-neutral-900 text-white rounded-lg font-semibold hover:bg-neutral-800 btn-tactile">Create Customer</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Printable Job Card / Production Travel Slip Modal -->
+    <div id="modal-job-slip" class="hidden fixed inset-0 bg-neutral-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+      <div class="bg-white rounded-xl shadow-2xl max-w-lg w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+        <div class="flex items-center justify-between border-b pb-2">
+          <div class="flex items-center gap-2">
+            <h3 class="font-bold text-sm text-neutral-900">Lot Production Travel Card</h3>
+          </div>
+          <button class="modal-close-btn text-neutral-400 hover:text-neutral-600 text-lg">&times;</button>
+        </div>
+        
+        <div id="job-slip-printable" class="p-4 bg-white border-2 border-dashed border-neutral-400 rounded-xl space-y-3 text-xs font-mono">
+          <div class="flex items-center justify-between border-b-2 border-neutral-800 pb-2">
+            <div>
+              <div class="text-base font-black tracking-wider text-neutral-900">AXIL FACTORY TRAVEL CARD</div>
+              <div class="text-[10px] text-neutral-500">PRODUCTION BUNDLE TAG</div>
+            </div>
+            <div class="text-right">
+              <div class="font-bold text-sm text-neutral-900" id="slip-lot-number">LOT-XXXX</div>
+              <div class="text-[10px] text-neutral-500" id="slip-cutting-date">DATE: ----</div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 bg-neutral-50 p-2.5 rounded border border-neutral-200">
+            <div>
+              <div class="text-[9px] uppercase text-neutral-400 font-bold">Design & Style</div>
+              <div class="font-bold text-neutral-900 text-xs" id="slip-design-name">--</div>
+            </div>
+            <div>
+              <div class="text-[9px] uppercase text-neutral-400 font-bold">Total Cut Pieces</div>
+              <div class="font-black text-neutral-900 text-sm" id="slip-cut-pieces">-- PCS</div>
+            </div>
+            <div>
+              <div class="text-[9px] uppercase text-neutral-400 font-bold">Fabric Consumed</div>
+              <div class="font-medium text-neutral-800" id="slip-fabric-consumed">-- Meters</div>
+            </div>
+            <div>
+              <div class="text-[9px] uppercase text-neutral-400 font-bold">Cutting Master</div>
+              <div class="font-medium text-neutral-800" id="slip-cutting-master">--</div>
+            </div>
+          </div>
+
+          <!-- Department Checkpoints -->
+          <div>
+            <div class="text-[10px] font-bold text-neutral-600 uppercase mb-1">Process Routing Checkpoints</div>
+            <div class="space-y-1 text-[11px]" id="slip-routes-list">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <!-- Barcode simulation visual -->
+          <div class="pt-3 border-t border-neutral-200 text-center">
+            <div class="font-barcode text-3xl tracking-widest text-neutral-900 font-bold" id="slip-barcode-text">||| | |||| | ||| |||| | ||</div>
+            <div class="text-[9px] text-neutral-400 mt-0.5 tracking-wider font-sans uppercase">AXIL Embedded Inventory Track Code</div>
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2 border-t">
+          <button type="button" class="modal-close-btn px-3 py-1.5 border rounded-lg text-neutral-600 hover:bg-neutral-50 text-xs">Close</button>
+          <button type="button" onclick="window.print()" class="px-4 py-1.5 bg-neutral-900 text-white rounded-lg font-bold hover:bg-neutral-800 btn-tactile text-xs flex items-center gap-1.5 shadow-xs">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
+            Print Travel Card
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FABRIC IN STOCK & LOT-BY-LOT BREAKDOWN MODAL -->
+  <div id="fabric-breakdown-modal" class="fixed inset-0 z-50 bg-neutral-950/70 backdrop-blur-xs hidden flex items-center justify-center p-3 sm:p-5">
+    <div class="bg-white rounded-3xl max-w-5xl w-full shadow-2xl border border-neutral-200 max-h-[92vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+      
+      <!-- Modal Header -->
+      <div class="px-5 py-4 bg-neutral-900 text-white flex items-center justify-between border-b border-neutral-800 shrink-0">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-blue-600/30 border border-blue-400/30 flex items-center justify-center text-blue-400 font-black text-sm">
+            F
+          </div>
+          <div>
+            <h3 class="font-black text-base sm:text-lg text-white tracking-tight" data-i18n="fabric_breakdown_modal_title">Fabric in Stock & Lot-by-Lot Breakdown</h3>
+            <p class="text-xs text-neutral-400 mt-0.5">Real-time meter consumption, remnant left, and mill allocation per lot</p>
+          </div>
+        </div>
+        <button onclick="closeFabricBreakdownModal()" class="w-8 h-8 rounded-full bg-neutral-800 hover:bg-neutral-700 text-neutral-300 hover:text-white flex items-center justify-center text-xl font-bold transition-colors">
+          &times;
+        </button>
+      </div>
+
+      <!-- Modal Body (Scrollable) -->
+      <div class="p-5 overflow-y-auto space-y-5 text-neutral-900 text-xs">
+
+        <!-- Top Summary Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="p-4 rounded-2xl bg-amber-50 border border-amber-200">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-amber-800" data-i18n="remnant_fabric">Remnant Fabric Left</div>
+            <div class="text-2xl sm:text-3xl font-black text-amber-900 mt-0.5" id="fabric-modal-remnant">-- m</div>
+            <div class="text-[11px] text-amber-700 mt-0.5">Uncut fabric available in factory cutting room</div>
+          </div>
+          <div class="p-4 rounded-2xl bg-blue-50 border border-blue-200">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-blue-800" data-i18n="total_fabric_received">Total Inward Fabric</div>
+            <div class="text-2xl sm:text-3xl font-black text-blue-900 mt-0.5" id="fabric-modal-received">-- m</div>
+            <div class="text-[11px] text-blue-700 mt-0.5">Total received from textile mill suppliers</div>
+          </div>
+          <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-800" data-i18n="fabric_consumed">Consumed in Cutting</div>
+            <div class="text-2xl sm:text-3xl font-black text-emerald-900 mt-0.5" id="fabric-modal-consumed">-- m</div>
+            <div class="text-[11px] text-emerald-700 mt-0.5">Allocated & cut across active production lots</div>
+          </div>
+        </div>
+
+        <!-- Section 1: Lot-by-Lot Breakdown Table -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <h4 class="font-black text-sm text-neutral-900 flex items-center gap-2">
+              <span>Lot-by-Lot Fabric Allocation</span>
+              <span id="fabric-modal-lots-count" class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-neutral-100 text-neutral-700">-- lots</span>
+            </h4>
+            <span class="text-[11px] text-neutral-500">Each lot's meters, cut pieces, avg per shirt & remnant</span>
+          </div>
+
+          <div class="overflow-x-auto rounded-2xl border border-neutral-200 bg-white">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-neutral-50 text-[11px] uppercase tracking-wider text-neutral-600 font-bold border-b border-neutral-200">
+                <tr>
+                  <th class="py-2.5 px-3">Lot Number</th>
+                  <th class="py-2.5 px-3">Design / Style</th>
+                  <th class="py-2.5 px-3">Dealer / Mill</th>
+                  <th class="py-2.5 px-3">Fabric Type</th>
+                  <th class="py-2.5 px-3 text-right">Cut Pieces</th>
+                  <th class="py-2.5 px-3 text-right">Meters Cut</th>
+                  <th class="py-2.5 px-3 text-right">Avg / Shirt</th>
+                  <th class="py-2.5 px-3 text-right">Remnant Left</th>
+                  <th class="py-2.5 px-3">Current Stage</th>
+                </tr>
+              </thead>
+              <tbody id="fabric-modal-lots-tbody" class="divide-y divide-neutral-100">
+                <!-- Populated dynamically -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Section 2: Mill Inward Challans & Rolls -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <h4 class="font-black text-sm text-neutral-900 flex items-center gap-2">
+              <span>Textile Mill Inward Rolls</span>
+            </h4>
+            <span class="text-[11px] text-neutral-500">Raw fabric received by roll from mills</span>
+          </div>
+
+          <div class="overflow-x-auto rounded-2xl border border-neutral-200 bg-white">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-neutral-50 text-[11px] uppercase tracking-wider text-neutral-600 font-bold border-b border-neutral-200">
+                <tr>
+                  <th class="py-2.5 px-3">Inward #</th>
+                  <th class="py-2.5 px-3">Supplier / Mill</th>
+                  <th class="py-2.5 px-3">Fabric Type</th>
+                  <th class="py-2.5 px-3 text-right">Meters Received</th>
+                  <th class="py-2.5 px-3 text-right">Meters Used</th>
+                  <th class="py-2.5 px-3 text-right">Remaining in Godown</th>
+                  <th class="py-2.5 px-3">Inward Date</th>
+                </tr>
+              </thead>
+              <tbody id="fabric-modal-inward-tbody" class="divide-y divide-neutral-100">
+                <!-- Populated dynamically -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="px-5 py-3 bg-neutral-50 border-t border-neutral-200 flex justify-end shrink-0">
+        <button onclick="closeFabricBreakdownModal()" class="px-4 py-2 bg-neutral-900 hover:bg-neutral-800 text-white font-bold rounded-xl text-xs transition-colors shadow-xs">
+          Close
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- IMAGE LIGHTBOX MODAL (HIGH RESOLUTION PREVIEW) -->
+  <div id="image-lightbox-modal" class="hidden fixed inset-0 bg-black/95 flex flex-col items-center justify-center p-3 sm:p-6" style="z-index: 99999;" onclick="closeImageLightbox()">
+    <div class="relative max-w-2xl w-full flex flex-col items-center max-h-[90vh]" onclick="event.stopPropagation()">
+      <div class="w-full flex items-center justify-between text-white pb-3 px-1 shrink-0">
+        <div class="min-w-0 pr-4">
+          <h4 id="lightbox-title" class="font-bold text-sm sm:text-base text-white truncate">Photo Preview</h4>
+          <span id="lightbox-caption" class="text-xs text-neutral-400 block truncate">AXIL Manufacturing</span>
+        </div>
+        <button type="button" onclick="closeImageLightbox()" class="text-neutral-400 hover:text-white text-3xl font-bold p-1 leading-none cursor-pointer">&times;</button>
+      </div>
+      <div class="w-full min-h-[300px] max-h-[75vh] flex items-center justify-center overflow-hidden rounded-2xl border border-neutral-800 bg-neutral-950 p-2 shadow-2xl">
+        <img id="lightbox-img" src="" class="max-w-full max-h-[72vh] w-auto h-auto rounded-xl block object-contain shadow-lg" style="min-height: 220px;" alt="Enlarged photo preview">
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="/js/i18n.js?v=8.20"></script>
+  <script src="/js/api.js?v=8.20"></script>
+  <script src="/js/app.js?v=8.20"></script>
+  <!-- PWA Service Worker & Install Handler -->
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js?v=8.20')
+          .then(r => console.log('AXIL PWA registered:', r.scope))
+          .catch(e => console.warn('SW registration failed:', e));
+      });
+    }
+
+    let pwaDeferredPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      pwaDeferredPrompt = e;
+      const btn = document.getElementById('pwa-install-btn');
+      if (btn) btn.classList.remove('hidden');
+    });
+
+    window.addEventListener('appinstalled', () => {
+      pwaDeferredPrompt = null;
+      console.log('AXIL PWA successfully installed on device');
+      if (typeof showToast === 'function') showToast('AXIL PWA installed on your home screen!', 'success');
+    });
+
+    function handlePWAInstallClick() {
+      if (pwaDeferredPrompt) {
+        pwaDeferredPrompt.prompt();
+        pwaDeferredPrompt.userChoice.then((choice) => {
+          if (choice.outcome === 'accepted') {
+            console.log('PWA installation accepted');
+          }
+          pwaDeferredPrompt = null;
+          document.getElementById('pwa-install-btn')?.classList.add('hidden');
+        });
+      } else {
+        const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+        if (isIOS) {
+          alert("To install AXIL on iPhone:\n\n1. Tap the Share button (square with arrow at bottom)\n2. Scroll down and tap 'Add to Home Screen' ()\n3. Tap 'Add' in top-right corner!");
+        } else {
+          alert("To install AXIL on Android:\n\n1. Tap Chrome's 3 dots menu (⋮) in the top-right corner\n2. Tap 'Install app' or 'Add to Home screen'\n3. AXIL will appear on your phone home screen!");
+        }
+      }
+    }
+  </script>
+</body>
+</html>
