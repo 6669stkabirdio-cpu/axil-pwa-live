@@ -2637,11 +2637,10 @@ def get_worker_assigned_queue(worker_id: int) -> List[Dict[str, Any]]:
                   pr.id IS NOT NULL
                   -- 2. OR this specific worker is assigned on the process route (e.g. Washer assigned by Owner)
                   OR (r.worker_id IS NOT NULL AND r.worker_id = ?)
-                  -- 3. Unallocated floor queue: lot is PENDING (not yet accepted), not dept 6 Washing,
-                  --    no specific worker assigned yet, and no production records for this dept
+                  -- 3. Unallocated floor queue: no specific worker assigned yet, not dept 6 Washing,
+                  --    and no production records for this dept (once a worker accepts, r.worker_id is set so others stop seeing it)
                   OR (
                       r.worker_id IS NULL
-                      AND r.status = 'PENDING'
                       AND r.department_id != 6
                       AND NOT EXISTS (
                           SELECT 1 FROM production_records pr_all
@@ -3021,12 +3020,12 @@ def worker_complete_lot_turnaround(lot_id: int, worker_id: int, pieces_completed
                 activity_type, pieces_today, cumulative_pieces, total_lot_pieces,
                 bundle_size, bundles_count, is_stage_completed, title, description, created_at
             ) VALUES (
-                ?, ?, ?, ?, 1,
+                ?, ?, ?, ?, ?,
                 ?, ?, ?, ?,
                 ?, ?, ?, ?, ?, ?
             );
         """, (
-            today_str, lot_id, dept_id, worker_id,
+            today_str, lot_id, dept_id, worker_id, w_machine_id,
             dept_act_type,
             pieces_submitted_today, pcs, total_pcs,
             b_size, b_count,

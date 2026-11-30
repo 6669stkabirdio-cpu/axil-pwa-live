@@ -58,10 +58,17 @@ def health_check():
 def on_startup():
     init_db()
     try:
-        from seed_data import seed_all
-        seed_all()
+        from seed_data import ensure_core_setup
+        ensure_core_setup()
     except Exception as e:
-        print(f"Auto-seeding status: {e}")
+        print(f"Core setup status: {e}")
+
+
+@app.post("/api/system/reset-demo-data")
+def reset_demo_data_endpoint(user: Dict[str, Any] = Depends(auth.require_owner)):
+    """Owner-only endpoint to wipe all demo data to zero-zero for real production use."""
+    from seed_data import reset_all_demo_data
+    return reset_all_demo_data()
 
 
 # --- AUTHENTICATION ENDPOINTS ---
